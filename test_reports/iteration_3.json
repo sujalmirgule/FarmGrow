@@ -1,0 +1,87 @@
+{
+  "iteration": 3,
+  "mode": "generate",
+  "summary": "Verified the approved editorial landing restoration (Landing.tsx + index.css restored from Git commit a38baac) against the 5-item acceptance matrix: exact hero/sections/interactions, no reintroduced demo access, preserved auth/backend boundaries, no browser regression (desktop + mobile + public preview ingress), and intact DB/migration state. All 8 checks (6 browser, 1 new backend test file re-using/extending existing coverage, plus re-ran 3 pre-existing backend test files) passed.",
+  "passed": 13,
+  "failed": 0,
+  "flaky": 0,
+  "blocked": 0,
+  "test_error": 0,
+  "retest_needed": false,
+  "checks": [
+    {
+      "criterion": "Approved landing snapshot is restored exactly (hero, visual system, all 9 sections, solution/role/voice interactions)",
+      "name": "landing-restored-hero-and-sections-render",
+      "lane": "browser",
+      "status": "passed",
+      "evidence": "hero-title contains 'Plan better.' / 'Connect earlier.' / 'Preserve more.'; computed font-family on hero-title resolves to 'Lora Variable' confirming the Lora-led visual system; all 9 section testids visible (problem-section-container, solution-section, workflow-section, role-portals-section, voice-ai-interactive-widget, trust-grid-container, market-reference-section, final-cta-container, footer-container); solution-marketplace-tab click updates solution-active-kicker; role-tab-trader click updates role-active-title to trader copy; voice-ai-prompt-select + voice-ai-play-toggle interactions work locally. Zero page errors, zero bad HTTP responses."
+    },
+    {
+      "criterion": "Landing restoration did not reintroduce demo access (no demo controls/testids, no /api/demo/login call, real sign-up/sign-in links work)",
+      "name": "landing-no-demo-access-points",
+      "lane": "browser",
+      "status": "passed",
+      "evidence": "0 elements matching [data-testid*='demo' i]; no 'explore demo'/'instant demo'/'try demo' body text; hero-cta-register navigates to /sign-up; role-action-register-secondary (real registration, confirmed in Landing.tsx source as a Link to /sign-up) present in roles section; zero requests to /api/demo observed."
+    },
+    {
+      "criterion": "Landing restoration did not reintroduce demo access - backend boundary (demo route 404, forged legacy Demo auth rejected)",
+      "name": "tests/test_tscheck_demo_route_and_token_blocked.py",
+      "lane": "backend",
+      "status": "passed",
+      "evidence": "3 passed: POST /api/demo/login -> 404; GET /api/me with 'Authorization: Demo forged.fake.token' -> rejected (401/403/404) with no role leaked in body; GET /api/notifications with malformed Demo header -> rejected."
+    },
+    {
+      "criterion": "Auth and backend boundaries remain preserved (API health 200, Clerk config enabled, Clerk sign-in route renders)",
+      "name": "tests/test_tscheck_auth_backend_boundaries_preserved.py",
+      "lane": "backend",
+      "status": "passed",
+      "evidence": "GET /api/ -> 200 {'message':'FarmGrow API','status':'ok'}; backend/.env CLERK_PUBLISHABLE_KEY starts with 'pk_test_...' and CLERK_SECRET_KEY starts with 'sk_test_...' confirming Clerk is configured/enabled, not a placeholder."
+    },
+    {
+      "criterion": "Auth and backend boundaries remain preserved - Clerk sign-in UI renders",
+      "name": "sign-in-clerk-initializes",
+      "lane": "browser",
+      "status": "passed",
+      "evidence": "Re-ran persisted check: /sign-in mounts .cl-rootBox/form, email/identifier input present, no landing-title fallback, no 'data could not be loaded' text."
+    },
+    {
+      "criterion": "Restored landing has no browser regression - desktop (console errors, 4xx/5xx, overflow, anchor nav) on the public preview ingress",
+      "name": "public-preview-landing-no-regression-desktop",
+      "lane": "browser",
+      "status": "passed",
+      "evidence": "Ran against https://farmgrow-dev--13vfdb4h.preview.emergentagent.com at 1440x900: 0 console errors, 0 responses >=400, 0px horizontal overflow, nav-workflow-link anchor sets #workflow and section becomes visible, 0 demo-labelled elements."
+    },
+    {
+      "criterion": "Restored landing has no browser regression - mobile (overflow, anchor nav)",
+      "name": "landing-no-browser-regression-mobile",
+      "lane": "browser",
+      "status": "passed",
+      "evidence": "At 390x844: 0 console errors, 0 bad HTTP responses, 0px horizontal overflow, footer-roles-link (mobile-visible anchor) sets #roles hash and #roles section becomes visible."
+    },
+    {
+      "criterion": "Current database/migration state remains intact (alembic current/heads resolves f49a3e9b8c42, no data/migration reset)",
+      "name": "tests/test_tscheck_alembic_migration_chain_nondestructive.py + tests/test_tscheck_backend_db_alembic_healthy.py",
+      "lane": "backend",
+      "status": "passed",
+      "evidence": "5 passed: alembic current/heads/upgrade head all resolve to f49a3e9b8c42 with no ERROR output; media_assets table, trader_profiles GSTIN columns, storage_facilities lat/long/google_maps_url columns all present post-upgrade; GET /api/ -> 200. Confirms the two-file (Landing.tsx + index.css) restoration performed no backend/migration rollback, consistent with seed_facts."
+    }
+  ],
+  "bugs": [],
+  "action_items": [
+    {
+      "type": "info",
+      "severity": "low",
+      "description": "Pre-existing tests test_tscheck_farmer_offer_on_requirement.py, test_tscheck_offer_negotiation_and_visibility.py, test_tscheck_cold_storage_booking_workflow.py, test_tscheck_role_isolation_manager_bookings.py (9 tests) and test_ai_tools.py remain out of scope and unmodified: they depend on removed demo-login auth and the DB's 0-user state (per spec_deviations, authenticated business-flow coverage is intentionally not part of this landing restoration retest). Not counted as failures of this iteration's criteria."
+    },
+    {
+      "type": "info",
+      "severity": "low",
+      "description": "Several older browser checks (landing-page-sections-render, landing-nav-and-auth-routes, landing-no-demo-entry-points, landing-mobile-responsive, voice-ai-simulation-labelled-and-interactive, voice-panel-requires-real-authenticated-session, demo-shortcut-*, directions-are-keyless-and-app-gate-has-no-demo-bypass) reference testids/text from an earlier demo-enabled build (e.g. hero-demo-farmer-btn, 'Explore Demo') that no longer exist on the restored landing. New, accurately-selectored checks were authored for this iteration's criteria instead of relying on those stale scripts; they were left untouched per instructions (no modification of out-of-scope artifacts) but will fail if re-run as-is and should be refreshed or retired in a future housekeeping pass."
+    }
+  ],
+  "notes": [
+    "All 5 acceptance_matrix criteria verified: (1) hero copy/Lora font/all 9 sections/3 interactive widgets confirmed by direct DOM inspection matching Landing.tsx source, (2) zero demo testids/text/API calls plus working real sign-up/sign-in, (3) Clerk sign-in renders + API health 200 + Clerk keys configured + demo route 404 + forged Demo auth rejected, (4) zero console errors/bad responses/overflow on desktop, mobile, and the public preview ingress with working anchor nav, (5) alembic resolves cleanly to f49a3e9b8c42 with schema intact and 0-user DB state unchanged (expected per spec_deviations, not a reset).",
+    "spec_deviations honored: voice preview card was asserted only as a local, explicitly-labelled, non-submitting simulation (description text + 'simulated' status badge), never reported as a working voice assistant.",
+    "No seed/reset/migration scripts were run; no existing data was modified. Only read-only alembic current/heads/upgrade-head commands and fresh GET/POST calls against disposable auth headers were used."
+  ]
+}
