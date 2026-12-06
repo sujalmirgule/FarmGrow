@@ -98,25 +98,59 @@ EXTRA_USERS = [
 
 
 async def reset_demo(s) -> None:
+    """Remove EVERY demo-world record (users flagged is_demo and everything they own or touched), in FK-safe order.
+    Real users' records are never touched: every statement is scoped to demo user ids / demo facilities."""
+    from sqlalchemy import text
     demo_ids = [u.id for u in (await s.execute(select(User).where(User.is_demo.is_(True)))).scalars()]
     if not demo_ids:
         return
-    facs = [f.id for f in (await s.execute(select(StorageFacility).where(StorageFacility.manager_id.in_(demo_ids)))).scalars()]
-    reqs = [r.id for r in (await s.execute(select(BuyerRequirement).where(BuyerRequirement.trader_id.in_(demo_ids)))).scalars()]
-    pools = [p.id for p in (await s.execute(select(CollectivePool).where(CollectivePool.requirement_id.in_(reqs)))).scalars()] if reqs else []
-    if pools:
-        await s.execute(delete(PoolContribution).where(PoolContribution.pool_id.in_(pools)))
-        await s.execute(delete(CollectivePool).where(CollectivePool.id.in_(pools)))
-    if facs:
-        await s.execute(delete(StorageChamber).where(StorageChamber.facility_id.in_(facs)))
-        await s.execute(delete(StorageFacility).where(StorageFacility.id.in_(facs)))
-    await s.execute(delete(BuyerRequirement).where(BuyerRequirement.id.in_(reqs or ["-"])))
-    await s.execute(delete(HarvestListing).where(HarvestListing.farmer_id.in_(demo_ids)))
-    await s.execute(delete(HarvestDeclaration).where(HarvestDeclaration.farmer_id.in_(demo_ids)))
-    await s.execute(delete(MarketPrice).where(MarketPrice.source == "demo"))
-    await s.execute(delete(FarmerProfile).where(FarmerProfile.user_id.in_(demo_ids)))
-    await s.execute(delete(TraderProfile).where(TraderProfile.user_id.in_(demo_ids)))
-    await s.execute(delete(User).where(User.id.in_(demo_ids)))
+    p = {"d": demo_ids}
+    FAC = "select id from storage_facilities where manager_id = any(:d)"
+    BOOK = f"select id from storage_bookings where requester_id = any(:d) or facility_id in ({FAC})"
+    LOT = f"select id from storage_lots where booking_id in ({BOOK})"
+    REQ = "select id from buyer_requirements where trader_id = any(:d)"
+    POOL = f"select id from collective_pools where requirement_id in ({REQ})"
+    OFFER = "select id from offers where farmer_id = any(:d) or trader_id = any(:d)"
+    for sql in [
+        "delete from assistant_messages where user_id = any(:d)",
+        "delete from notifications where user_id = any(:d)",
+        "delete from audit_logs where actor_id = any(:d)",
+        "delete from deals where farmer_id = any(:d) or trader_id = any(:d)",
+        f"delete from offer_revisions where offer_id in ({OFFER})",
+        f"delete from offers where id in ({OFFER})",
+        f"delete from pool_contributions where farmer_id = any(:d) or pool_id in ({POOL})",
+        f"delete from collective_pools where id in ({POOL})",
+        f"delete from storage_alerts where facility_id in ({FAC}) or booking_id in ({BOOK}) or lot_id in ({LOT})",
+        f"delete from storage_movements where lot_id in ({LOT})",
+        f"delete from inspections where lot_id in ({LOT})",
+        f"delete from storage_lots where id in ({LOT})",
+        f"delete from storage_bookings where id in ({BOOK})",
+        f"delete from storage_chambers where facility_id in ({FAC})",
+        f"delete from storage_facilities where id in ({FAC})",
+        "delete from buyer_requirements where trader_id = any(:d)",
+        "delete from harvest_listings where farmer_id = any(:d)",
+        "delete from harvest_declarations where farmer_id = any(:d)",
+        "delete from market_prices where source = 'demo'",
+        "delete from farmer_profiles where user_id = any(:d)",
+        "delete from trader_profiles where user_id = any(:d)",
+        "delete from users where id = any(:d)",
+    ]:
+        await s.execute(text(sql), p)
+    await s.commit()
+
+
+DEMO_DETAILS = {
+    "farmer": {"pincode": "422303", "main_crops": ["Onion", "Grapes"]},
+    "trader": {"business_type": "wholesaler", "city": "Nashik", "address": "Demo address, APMC yard", "commodities": ["Onion", "Tomato", "Potato"]},
+    "storage_manager": {"facility_name": "Nashik Cold Chain (Demo)", "storage_type": "cold", "city": "Pimpalgaon",
+                        "address": "Demo address, Mumbai-Agra highway", "supported_commodities": ["Onion", "Grapes", "Potato"], "capacity_tonnes": 1200},
+}
+
+
+async def fill_demo_details(s) -> None:
+    for u in (await s.execute(select(User).where(User.is_demo.is_(True)))).scalars():
+        if not u.details and u.role in DEMO_DETAILS:
+            u.details = DEMO_DETAILS[u.role]
     await s.commit()
 
 
@@ -255,6 +289,9 @@ async def main() -> None:
             await reset_demo(s)
         await seed_demo(s)
         await seed_demo_extra(s)
+        await fill_demo_details(s)
+    import seed_storage_demo
+    await seed_storage_demo.main()
     print("seed complete")
 
 

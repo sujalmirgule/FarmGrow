@@ -23,8 +23,10 @@ async def main() -> None:
         users = {u.clerk_user_id: u for u in (await s.execute(select(User).where(User.is_demo.is_(True)))).scalars()}
         mgr = users["demo_manager_1"]
         fac = (await s.execute(select(StorageFacility).where(StorageFacility.manager_id == mgr.id))).scalars().first()
-        ch = (await s.execute(select(StorageChamber).where(StorageChamber.facility_id == fac.id))).scalars().first()
-        if (await s.execute(select(StorageLot.id).where(StorageLot.chamber_id == ch.id))).first():
+        chs = (await s.execute(select(StorageChamber).where(StorageChamber.facility_id == fac.id))).scalars().all()
+        ch = chs[0]
+        pick = lambda crop: next((c for c in chs if crop.lower() in c.name.lower()), ch)  # noqa: E731
+        if (await s.execute(select(StorageLot.id).where(StorageLot.chamber_id.in_([c.id for c in chs])))).first():
             print("storage demo already seeded")
             return
         crops = {c.code: c.id for c in (await s.execute(select(Crop))).scalars()}
@@ -45,7 +47,7 @@ async def main() -> None:
         ]
         for farmer, crop, qty, start, intake_kg, temp, rh, cond in plan:
             b = await call("POST", "/storage/bookings", farmer, {
-                "facility_id": fac.id, "chamber_id": ch.id, "crop_id": crops[crop], "qty_kg": qty,
+                "facility_id": fac.id, "chamber_id": pick(crop).id, "crop_id": crops[crop], "qty_kg": qty,
                 "start_date": str(t + timedelta(days=start)), "end_date": str(t + timedelta(days=start + 90)),
                 "requester_note": "Demo booking"})
             await call("POST", f"/manager/bookings/{b['id']}/approve", "demo_manager_1", {"note": "Demo approval"})
