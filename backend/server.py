@@ -12,7 +12,7 @@ load_dotenv(ROOT_DIR / ".env")
 
 from clerk_auth import clerk_router  # noqa: E402
 from lib.db import engine  # noqa: E402
-from routers import admin, assistant, calc, demo, harvest, jobs, me, offers, pools, reference, requirements, storage  # noqa: E402
+from routers import admin, assistant, calc, harvest, jobs, me, offers, pools, reference, requirements, storage  # noqa: E402
 
 
 @asynccontextmanager
@@ -31,7 +31,7 @@ async def root():
     return {"message": "FarmGrow API", "status": "ok"}
 
 
-for module in (assistant, calc, demo, me, reference, harvest, requirements, offers, pools, storage, admin, jobs):
+for module in (assistant, calc, me, reference, harvest, requirements, offers, pools, storage, admin, jobs):
     api_router.include_router(module.router)
 
 app.add_middleware(
