@@ -262,7 +262,7 @@ async def intake(bid: str, body: IntakeIn, m: User = Depends(manager), s: AsyncS
     lot = StorageLot(booking_id=b.id, chamber_id=c.id, crop_id=b.crop_id, lot_code=f"{b.id[:6].upper()}-{n + 1}",
                      received_qty_kg=body.qty_kg, current_qty_kg=body.qty_kg, received_on=body.received_on,
                      intake_condition=body.intake_condition, recorded_temp_c=body.recorded_temp_c,
-                     recorded_rh=body.recorded_rh, reference_id=ref.id if ref else None)
+                     recorded_rh=body.recorded_rh, reference_id=ref.id if ref else None, is_demo=b.is_demo)
     s.add(lot)
     await s.flush()
     s.add(StorageMovement(lot_id=lot.id, type="inbound", qty_kg=body.qty_kg, recorded_by=m.id))

@@ -1,4 +1,6 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { Plus } from "lucide-react";
+import { ListingDialog } from "@/pages/Harvests";
 import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { useQuery } from "@tanstack/react-query";
@@ -34,6 +36,10 @@ export function OfferDialog({ open, onOpenChange, listing, requirement, mode }: 
 
   const usable = (myListings.data ?? []).filter((l) => l.status === "active" && l.crop_id === cropId);
   const chosen = listing ?? usable.find((l) => l.id === listingId);
+  const [createOpen, setCreateOpen] = useState(false);
+  // Auto-select when the farmer has exactly one matching listing.
+  useEffect(() => { if (mode === "farmer" && !listingId && usable.length === 1) setListingId(usable[0].id); }, [mode, listingId, usable]);
+  const noListing = mode === "farmer" && myListings.isSuccess && usable.length === 0;
   const reqOptions = (myReqs.data ?? []).filter((r) => r.status === "open" && r.crop_id === cropId);
 
   return (
@@ -45,7 +51,15 @@ export function OfferDialog({ open, onOpenChange, listing, requirement, mode }: 
           send.mutate({ listing_id: listing?.id ?? listingId, requirement_id: (requirement?.id ?? reqId) || null, qty_kg: Number(qty),
             price_per_qtl: Number(price), delivery_date: delivery || null, message: msg || null });
         }}>
-          {mode === "farmer" && (
+          {noListing && (
+            <div className="rounded-lg border border-dashed border-primary/40 bg-[#F0F5EE] p-3 text-sm" data-testid="offer-no-listing">
+              <p>{t("x.noListing", { crop: ref.crop(cropId) })}</p>
+              <Button type="button" size="sm" className="mt-2" onClick={() => setCreateOpen(true)} data-testid="offer-create-listing-button">
+                <Plus className="size-4" />{t("x.createListing", { crop: ref.crop(cropId) })}
+              </Button>
+            </div>
+          )}
+          {mode === "farmer" && !noListing && (
             <Field label={t("offer.chooseListing")}>
               <NativeSelect required value={listingId} onChange={(e) => setListingId(e.target.value)} data-testid="offer-listing-select">
                 <option value="">{t("common.select")}</option>
@@ -74,9 +88,12 @@ export function OfferDialog({ open, onOpenChange, listing, requirement, mode }: 
           <Disclaimer />
         </form>
         <DialogFooter>
-          <Button type="submit" form="offer-form" disabled={send.isPending} data-testid="offer-submit-button">{t("offer.make")}</Button>
+          <Button type="submit" form="offer-form" disabled={send.isPending || (mode === "farmer" && !listingId)} data-testid="offer-submit-button">{t("offer.make")}</Button>
         </DialogFooter>
       </DialogContent>
+      {mode === "farmer" && createOpen && (
+        <ListingDialog open={createOpen} onOpenChange={setCreateOpen} presetCropId={cropId} onCreated={(l) => setListingId(l.id)} />
+      )}
     </Dialog>
   );
 }

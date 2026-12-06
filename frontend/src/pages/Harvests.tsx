@@ -72,17 +72,19 @@ function DeclarationDialog({ open, onOpenChange }: { open: boolean; onOpenChange
   );
 }
 
-function ListingDialog({ open, onOpenChange, fromDecl }: { open: boolean; onOpenChange: (o: boolean) => void; fromDecl?: Declaration | null }) {
+export function ListingDialog({ open, onOpenChange, fromDecl, presetCropId, onCreated }: {
+  open: boolean; onOpenChange: (o: boolean) => void; fromDecl?: Declaration | null; presetCropId?: number; onCreated?: (l: Listing) => void;
+}) {
   const { t } = useTranslation();
   const me = useMe().data;
-  const init = () => ({ crop_id: String(fromDecl?.crop_id ?? ""), variety: fromDecl?.variety ?? "", grade: fromDecl?.expected_grade ?? "", total_qty_kg: String(fromDecl?.expected_qty_kg ?? ""),
+  const init = () => ({ crop_id: String(fromDecl?.crop_id ?? presetCropId ?? ""), variety: fromDecl?.variety ?? "", grade: fromDecl?.expected_grade ?? "", total_qty_kg: String(fromDecl?.expected_qty_kg ?? ""),
     asking_price_per_qtl: "", available_from: todayIso(), available_to: "", district_id: String(fromDecl?.district_id ?? me?.district_id ?? ""), pickup_location: "" });
   const [f, setF] = useState(init);
   const [neg, setNeg] = useState(true);
   const [lastDecl, setLastDecl] = useState<string | undefined>(fromDecl?.id);
   if (fromDecl?.id !== lastDecl) { setLastDecl(fromDecl?.id); setF(init()); }
   const set = (k: keyof ReturnType<typeof init>) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setF({ ...f, [k]: e.target.value });
-  const save = useAction((b: object) => apiPost<Listing>("/listings", b), t("harvest.newListing"), () => onOpenChange(false));
+  const save = useAction((b: object) => apiPost<Listing>("/listings", b), t("harvest.newListing"), (l) => { onOpenChange(false); onCreated?.(l); });
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-lg bg-white" data-testid="listing-dialog">

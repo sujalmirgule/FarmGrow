@@ -120,6 +120,8 @@ class AssistantMessage(Base, TimestampMixin):
     user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
     role: Mapped[str] = mapped_column(String(10))  # user | assistant
     content: Mapped[str] = mapped_column(Text)
+    # {"tools": [names used], "drafts": [{kind, payload, summary, status, result_id}]}
+    meta: Mapped[dict | None] = mapped_column(JSON, default=dict)
 
 
 class FarmerProfile(Base):

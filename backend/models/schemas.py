@@ -674,8 +674,55 @@ class AssistantIn(BaseModel):
     message: str = Field(min_length=1, max_length=2000)
 
 
+class AssistantDraft(BaseModel):
+    kind: Literal["requirement", "offer"]
+    payload: dict
+    summary: list[str]
+    status: Literal["pending", "submitted", "discarded"] = "pending"
+    result_id: str | None = None
+
+
+class AssistantMeta(BaseModel):
+    tools: list[str] = []
+    drafts: list[AssistantDraft] = []
+
+
 class AssistantMessageOut(ORM):
     id: str
     role: str
     content: str
     created_at: datetime
+    meta: AssistantMeta | None = None
+
+
+class DraftStatusIn(BaseModel):
+    status: Literal["submitted", "discarded"]
+    result_id: str | None = Field(default=None, max_length=64)
+
+
+# ---------------------------------------------------------------- calculators
+class SellStoreIn(BaseModel):
+    qty_qtl: float = Field(gt=0, le=1_000_000)
+    price_now_per_qtl: float = Field(ge=0, le=1_000_000)
+    assumed_future_price_per_qtl: float = Field(ge=0, le=1_000_000)
+    storage_months: float = Field(ge=0, le=24)
+    storage_rate_per_qtl_month: float | None = Field(default=None, ge=0, le=100_000)
+    storage_rate_per_tonne_month: float | None = Field(default=None, ge=0, le=1_000_000)
+    transport_cost: float = Field(default=0, ge=0)
+    handling_cost: float = Field(default=0, ge=0)
+    wastage_pct: float = Field(default=0, ge=0, le=100)
+
+
+class SellStoreOut(BaseModel):
+    inputs: SellStoreIn
+    sell_now_gross: float
+    sell_now_net: float
+    stored_qty_after_wastage_qtl: float
+    wastage_qty_qtl: float
+    store_gross: float
+    storage_cost: float
+    store_net: float
+    difference: float  # store_net - sell_now_net (positive = storing estimated better)
+    breakeven_future_price_per_qtl: float | None
+    verdict: Literal["store_estimated_better", "sell_now_estimated_better", "equal"]
+    labels: list[str]

@@ -180,6 +180,7 @@ const en = {
     pincode: "Pincode", address: "Address", city: "City", mainCrops: "Main crops (comma separated)", commodities: "Commodities you buy (comma separated)",
     businessType: "Business type", storageType: "Storage type", supported: "Supported commodities (comma separated)", capacity: "Total storage capacity (tonnes)",
     facilityName: "Facility / business name", docs: "Verification documents", docsNote: "Document upload is optional in this prototype — admin verifies separately.",
+    noListing: "You have no active {{crop}} listing yet. A buyer offer must be linked to one of your harvest listings.", createListing: "Create a {{crop}} listing",
     email: "Email", accountType: "Account type", demoAccount: "This is a shared demo account. Changes stay inside demo data.",
   },
   errors: { generic: "Something went wrong", signIn: "Please sign in to continue" },
