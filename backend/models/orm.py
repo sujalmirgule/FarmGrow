@@ -328,6 +328,13 @@ class StorageFacility(Base, TimestampMixin):
     manager_id: Mapped[str] = mapped_column(ForeignKey("users.id"), index=True)
     name: Mapped[str] = mapped_column(String(160))
     address: Mapped[str] = mapped_column(String(300))
+    state: Mapped[str] = mapped_column(String(80), default="Maharashtra")
+    city: Mapped[str] = mapped_column(String(120))
+    village: Mapped[str] = mapped_column(String(120))
+    pincode: Mapped[str] = mapped_column(String(6))
+    latitude: Mapped[float] = mapped_column(Numeric(9, 6, asdecimal=False))
+    longitude: Mapped[float] = mapped_column(Numeric(9, 6, asdecimal=False))
+    google_maps_url: Mapped[str] = mapped_column(String(1000))
     district_id: Mapped[int] = mapped_column(ForeignKey("districts.id"), index=True)
     facility_type: Mapped[str] = mapped_column(String(30), default="cold")  # cold|ambient|controlled_atmosphere
     contact_phone: Mapped[str | None] = mapped_column(String(20))

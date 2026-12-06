@@ -285,6 +285,13 @@ export interface Facility {
   manager_name: string | null;
   name: string;
   address: string;
+  state: string;
+  city: string;
+  village: string;
+  pincode: string;
+  latitude: number;
+  longitude: number;
+  google_maps_url: string;
   district_id: number;
   facility_type: string;
   contact_phone: string | null;
@@ -304,6 +311,11 @@ export interface Booking {
   id: string;
   facility_id: string;
   facility_name: string | null;
+  facility_address: string | null;
+  facility_contact_phone: string | null;
+  facility_latitude: number | null;
+  facility_longitude: number | null;
+  facility_google_maps_url: string | null;
   chamber_id: string;
   chamber_name: string | null;
   requester_id: string;

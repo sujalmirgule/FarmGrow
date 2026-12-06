@@ -1,7 +1,7 @@
 from datetime import date, timedelta
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from lib.authz import require_role
@@ -51,6 +51,9 @@ async def booking_outs(s: AsyncSession, rows: list[StorageBooking], show_request
         f = await s.get(StorageFacility, b.facility_id)
         c = await s.get(StorageChamber, b.chamber_id)
         o.facility_name, o.chamber_name = (f.name if f else None), (c.name if c else None)
+        if f:
+            o.facility_address, o.facility_contact_phone = f.address, f.contact_phone
+            o.facility_latitude, o.facility_longitude, o.facility_google_maps_url = f.latitude, f.longitude, f.google_maps_url
         u = names.get(b.requester_id)
         o.requester_name = u.full_name if u else None
         if show_requester_contact and u:
@@ -67,12 +70,16 @@ def estimate_cost(qty_kg: float, rate: float, start: date, end: date) -> float:
 
 # ---------------------------------------------------------------- discovery & requests (farmers / traders)
 @router.get("/storage/facilities", response_model=list[FacilityOut])
-async def discover(district_id: int | None = None, start: date | None = None, end: date | None = None,
+async def discover(district_id: int | None = None, location_query: str | None = None, start: date | None = None, end: date | None = None,
                    min_available_kg: float | None = None,
                    m: User = Depends(require_role("farmer", "trader", "admin")), s: AsyncSession = Depends(get_session)):
     q = select(StorageFacility).where(StorageFacility.status == "approved", same_world(StorageFacility.is_demo, m))
     if district_id:
         q = q.where(StorageFacility.district_id == district_id)
+    if location_query and (term := location_query.strip()):
+        pattern = f"%{term}%"
+        q = q.where(or_(StorageFacility.address.ilike(pattern), StorageFacility.city.ilike(pattern),
+                         StorageFacility.village.ilike(pattern), StorageFacility.pincode.ilike(pattern)))
     start = start or date.today()
     end = end if end and end > start else start + timedelta(days=WINDOW)
     out = [await facility_out(s, f, start, end) for f in (await s.execute(q.order_by(StorageFacility.name))).scalars()]

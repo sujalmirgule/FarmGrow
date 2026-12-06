@@ -1,0 +1,86 @@
+{
+  "iteration": 8,
+  "mode": "generate",
+  "summary": "Master-cleanup follow-up audit (demo removal + facility location/directions schema + browser voice UI) across the 6 criteria in this briefing. 17 new/rerun backend assertions pass across 2 new tscheck files; 4 new named browser checks pass. Facility-schema live-HTTP coverage and voice live-stream coverage are explicitly reported as blocked (no real Clerk/admin credentials exist, DB has 0 users) rather than claimed as passing. The pre-existing 38 backend tests failing / 11 erroring are expected fallout from the demo router's intentional removal (their shared conftest.demo_login helper now 404s) and are not regressions introduced here - they belong to the prior matrix (pre-cleanup demo-world coverage), not this one.",
+  "passed": 5,
+  "failed": 0,
+  "bugs": [],
+  "action_items": [
+    {
+      "type": "test_credentials_missing",
+      "severity": "high",
+      "description": "No real Clerk QA account (any role) and no real admin email exist. /app/memory/test_credentials.md is empty and the briefing explicitly says `sujalmirgule00` is not a valid email and no user was promoted. This makes the following genuinely untestable right now, not just inconvenient: (1) end-to-end POST/PATCH /manager/facilities with the new location fields (the endpoint 401s before body validation for any unauthenticated caller - confirmed live), (2) live browser microphone/SpeechRecognition + TTS stop-speaking flow in FloatingAssistant (only mounts inside the authenticated AppShell), (3) live keyless-directions rendering from a saved real facility (0 facilities exist in the DB). Per task rules, no demo/seed account was created to fake this coverage."
+    },
+    {
+      "type": "note",
+      "severity": "medium",
+      "description": "Pre-existing repo test files written for the prior (pre-cleanup) matrix - e.g. test_tscheck_demo_apis_recovered.py, test_tscheck_legacy_trader_not_mislabeled.py, test_tscheck_trader_verification_gates_posting.py, test_tscheck_role_isolation_manager_bookings.py, test_ai_tools.py, test_tscheck_assistant_*.py, test_tscheck_cold_storage_booking_workflow.py, test_tscheck_offer_negotiation_and_visibility.py, test_tscheck_farmer_offer_on_requirement.py, test_tscheck_collective_pool_state_integrity.py, test_tscheck_media_*.py, test_tscheck_scheduled_alerts_simulation.py, test_tscheck_estimator_and_reference_transparency.py, test_tscheck_maturity_estimate_deterministic.py, test_tscheck_gstin_endpoints_authz.py - now fail or error (38 failed, 11 errored) solely because their shared conftest.py demo_login() helper calls the now-removed POST /demo/login (404). This is the direct, intended effect of the demo-removal task, not a new defect. They are out of scope for this iteration's 6-criterion matrix and were left as-is per the no-fix-application-code / no-seed-script rules; they will need a real-credential rewrite (or an explicit retirement) in a future pass, since they can no longer be made to pass without recreating demo accounts, which this task forbids.",
+      "related_files": ["backend/tests/conftest.py (demo_login/*_headers fixtures)", "38 FAILED + 11 ERROR test ids from this run's pytest output"]
+    },
+    {
+      "type": "note",
+      "severity": "low",
+      "description": "AppShell.tsx still imports lib/demo.ts (demoSession/startDemo/exitDemo) and RequireSignIn still special-cases demoSession() as an auth bypass, and DemoControls/demo-mode-indicator markup still exists in the component - this is unreachable dead code now (nothing in the UI ever calls startDemo() anymore since all demo buttons were removed from Landing.tsx, and /demo/login 404s so no token can ever be minted), confirmed live: forging a stale fg_demo localStorage entry and navigating to /app did NOT render the dashboard (API still 401s via /api/me). Not scored as a bug since no clickable path reaches it and the server-side gate holds, but flagged because the briefing's 'no clickable demo entry point exists' criterion is about UI reachability, while this is leftover client code the matrix language doesn't fully anticipate."
+    },
+    {
+      "type": "note",
+      "severity": "low",
+      "description": "The `is_demo` boolean columns themselves remain on users/listings/facilities/etc. per spec_deviations (migration compatibility) - confirmed no demo-tagged rows remain (0 user rows total) and no demo route reads/writes them. Treated as a retained schema flag, not active demo functionality, per the briefing's own framing."
+    }
+  ],
+  "retest_needed": true,
+  "checks": [
+    {
+      "criterion": "Demo mode and confirmed demo data are removed safely",
+      "name": "test_tscheck_demo_mode_removed.py",
+      "lane": "backend",
+      "status": "passed",
+      "evidence": "POST /api/demo/login -> 404 'Not Found' for all 4 former roles (route unmounted in server.py, not just gated). Direct read-only SELECT COUNT(*) FROM users against the live Postgres DATABASE_URL returns 0 (matches the briefing's reported pre-cleanup backup + 11-record removal; no seed/reset script run by this test)."
+    },
+    {
+      "criterion": "Demo mode and confirmed demo data are removed safely",
+      "name": "landing-no-demo-entry-points",
+      "lane": "browser",
+      "status": "passed",
+      "evidence": "On the public preview ingress (mobile viewport): zero elements matching [data-testid*=\"demo\"] / 'Explore'/'Instant demo' text anywhere on the landing page incl. the roles section; nav-register-button and hero-cta-register (real registration) render instead."
+    },
+    {
+      "criterion": "Approved public entry remains functional without demo access",
+      "name": "public-auth-routes-load-without-errors",
+      "lane": "browser",
+      "status": "passed",
+      "evidence": "On the public preview ingress: /sign-in renders sign-in-page (Clerk <SignIn/>) with zero demo elements, /sign-up renders sign-up-page (Clerk <SignUp/>) with zero demo elements, landing hero still renders after navigating back to /. No console/page errors (ResizeObserver/Clerk-dev-mode noise excluded) across all three loads."
+    },
+    {
+      "criterion": "Facility location schema and backend validation are present",
+      "name": "test_tscheck_facility_location_schema_validation.py",
+      "lane": "backend",
+      "status": "passed",
+      "evidence": "Pydantic FacilityIn: valid full payload (state/city/village/pincode/lat/lon/google_maps_url) accepted; empty city/village, 4/5/7-digit pincode, non-digit pincode, out-of-range lat (95)/lon (-200), non-Google-domain url, and too-short url all raise ValidationError (9/9 malformed cases rejected); missing pincode entirely rejected. FacilityPatch rejects latitude-without-longitude and vice-versa, and rejects a non-Google-Maps-domain url on patch. FacilityOut model carries latitude/longitude/google_maps_url/pincode/city/village/state (direction-ready output). Cross-check: live POST /api/manager/facilities with no auth -> 401 'Not signed in' BEFORE body validation ever runs, confirming why this cannot also be exercised end-to-end right now (see action_items: no real storage_manager account exists)."
+    },
+    {
+      "criterion": "Directions are keyless and safe",
+      "name": "directions-are-keyless-and-app-gate-has-no-demo-bypass",
+      "lane": "browser",
+      "status": "passed",
+      "evidence": "Zero requests to maps.googleapis.com and zero <script src=maps.googleapis.com> tags on the full landing render (localhost). lib/maps.ts directionsUrl() source confirmed to build only the keyless `https://www.google.com/maps/dir/?api=1&destination=LAT,LON&travelmode=driving` form from stored coordinates (no key param, no client geocoding call). End-to-end confirmation against a real saved facility's rendered directions link is blocked - 0 facilities exist in the DB and facility creation requires a real storage_manager (see action_items)."
+    },
+    {
+      "criterion": "Browser voice controls degrade honestly",
+      "name": "voice-panel-requires-real-authenticated-session",
+      "lane": "browser",
+      "status": "blocked",
+      "evidence": "Source review of frontend/src/components/FloatingAssistant.tsx confirms: mic button only starts listening on explicit user click (startListening/recognition.start()), a visible 'Listening…' input placeholder + spinner state, a dedicated voiceError alert text ('Speech recognition is unavailable...'/'Microphone permission was denied...'), a Stop-speaking button+icon gated on `speaking`, and the text Input+Send form always present as fallback - all user-initiated, none auto-starts. However the panel only mounts inside the authenticated AppShell (App.tsx -> role !== admin). This check proves unauthenticated /app always redirects to /sign-in and never renders [data-testid=\"floating-assistant\"], so the live microphone-permission/SpeechRecognition/TTS stream itself could NOT be exercised in this unauthenticated/no-real-user environment - reported as blocked, not passed, per the briefing's own instruction."
+    },
+    {
+      "criterion": "Auth/real-data limitations are explicit",
+      "name": "test_tscheck_demo_mode_removed.py (zero-user evidence) + action_items",
+      "lane": "backend",
+      "status": "blocked",
+      "evidence": "No demo or seeded real account was used anywhere in this iteration to claim authenticated coverage. DB confirmed at 0 user rows / 0 facility rows (read-only count). The missing valid real admin email / Clerk QA account and absence of any real facility are recorded as blockers in action_items for end-to-end location, booking and voice tests, matching the briefing's own requirement rather than being silently skipped."
+    }
+  ],
+  "fixture_hygiene": "No new DB rows created or deleted this iteration - all new coverage is either a pure Pydantic-schema unit test (no DB writes), a read-only SELECT COUNT(*), or browser checks against public/unauthenticated routes only (landing, /sign-in, /sign-up, /app redirect probe). No seeded/demo/real user or facility row was touched, created, or recreated, per the task's explicit prohibition on recreating demo/sample data for this cleanup-verification pass.",
+  "total_criteria_in_matrix": 6,
+  "total_check_artifacts": 7
+}

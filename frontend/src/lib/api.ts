@@ -22,10 +22,7 @@ export function setTokenGetter(fn: (() => Promise<string | null>) | null) {
 
 type JsonBody = unknown;
 
-// Demo sessions (lib/demo.ts) take precedence over Clerk so a mentor demo never touches a real account.
 async function authHeaders(): Promise<Record<string, string>> {
-  const demo = (() => { try { return JSON.parse(localStorage.getItem("fg_demo") ?? "null") as { token: string } | null; } catch { return null; } })();
-  if (demo) return { Authorization: `Demo ${demo.token}` };
   const token = tokenGetter ? await tokenGetter() : null;
   return token ? { Authorization: `Bearer ${token}` } : {};
 }

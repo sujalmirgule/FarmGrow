@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
@@ -11,6 +11,8 @@ import { addDaysIso, fmtDate, inr, num, tonne, todayIso } from "@/lib/format";
 import { useAction } from "@/hooks/useAction";
 import { useReference } from "@/hooks/useData";
 import { MediaGallery } from "@/components/MediaGallery";
+import { MapPin, Navigation } from "lucide-react";
+import { approximateDistanceKm, directionsUrl } from "@/lib/maps";
 import type { Booking, Facility, Lot, StorageLife } from "@/types/api";
 
 export function LifeBadge({ life }: { life: StorageLife | null }) {
@@ -63,35 +65,47 @@ export default function Storage() {
   const { t } = useTranslation();
   const ref = useReference();
   const [district, setDistrict] = useState("");
+  const [locationQuery, setLocationQuery] = useState("");
+  const [farmerLocation, setFarmerLocation] = useState<{ latitude: number; longitude: number } | null>(null);
+  const [locationError, setLocationError] = useState<string | null>(null);
   const [start, setStart] = useState(todayIso());
   const [end, setEnd] = useState(addDaysIso(60));
-  const qs = `?start=${start}&end=${end}${district ? `&district_id=${district}` : ""}`;
+  const qs = `?start=${start}&end=${end}${district ? `&district_id=${district}` : ""}${locationQuery.trim() ? `&location_query=${encodeURIComponent(locationQuery.trim())}` : ""}`;
   const facs = useQuery({ queryKey: ["facilities", qs], queryFn: () => apiGet<Facility[]>(`/storage/facilities${qs}`) });
   const bookings = useQuery({ queryKey: ["bookings", "mine"], queryFn: () => apiGet<Booking[]>("/storage/bookings/mine") });
   const lots = useQuery({ queryKey: ["lots", "mine"], queryFn: () => apiGet<Lot[]>("/storage/lots/mine") });
   const [bookFor, setBookFor] = useState<Facility | null>(null);
   const cancel = useAction((id: string) => apiPost(`/storage/bookings/${id}/cancel`));
+  const facilities = useMemo(() => (facs.data ?? []).map((facility) => ({ facility, distance: farmerLocation ? approximateDistanceKm(farmerLocation, facility) : null }))
+    .sort((a, b) => a.distance == null || b.distance == null ? 0 : a.distance - b.distance), [facs.data, farmerLocation]);
+  const useMyLocation = () => {
+    if (!navigator.geolocation) { setLocationError("Location is not supported by this browser. Search by village, city, district or PIN code instead."); return; }
+    navigator.geolocation.getCurrentPosition((position) => { setFarmerLocation({ latitude: position.coords.latitude, longitude: position.coords.longitude }); setLocationError(null); }, () => setLocationError("Location permission was not granted. Search by village, city, district or PIN code instead."), { enableHighAccuracy: false, timeout: 10000, maximumAge: 300000 });
+  };
   return (
     <div>
       <PageHeader title={t("storage.title")} sub={t("storage.sub")} />
       <Tabs defaultValue="discover">
         <TabsList><TabsTrigger value="discover" data-testid="tab-storage-discover">{t("storage.discover")}</TabsTrigger><TabsTrigger value="bookings" data-testid="tab-storage-bookings">{t("storage.myBookings")}</TabsTrigger><TabsTrigger value="lots" data-testid="tab-storage-lots">{t("storage.myLots")}</TabsTrigger></TabsList>
         <TabsContent value="discover" className="mt-4 space-y-4">
-          <div className="grid gap-3 sm:grid-cols-3">
+          <div className="grid gap-3 sm:grid-cols-4">
             <Field label={t("common.district")}><DistrictSelect value={district} onChange={setDistrict} testid="storage-filter-district" includeAll /></Field>
+            <Field label="Village, city or PIN"><Input value={locationQuery} onChange={(e) => setLocationQuery(e.target.value)} placeholder="Search location" data-testid="storage-location-search" /></Field>
             <Field label={`${t("storage.window")} — ${t("common.from")}`}><Input type="date" value={start} onChange={(e) => setStart(e.target.value)} data-testid="storage-filter-start" /></Field>
             <Field label={t("common.to")}><Input type="date" value={end} min={start} onChange={(e) => setEnd(e.target.value)} data-testid="storage-filter-end" /></Field>
           </div>
+          <div className="flex flex-wrap items-center gap-3"><Button type="button" variant="outline" size="sm" onClick={useMyLocation} data-testid="storage-use-location-button"><MapPin className="size-4" />Use my location</Button>{farmerLocation && <span className="text-xs text-muted-foreground" data-testid="storage-location-enabled">Nearby facilities are sorted by approximate straight-line distance.</span>}{locationError && <span className="text-xs text-amber-800" data-testid="storage-location-error">{locationError}</span>}</div>
           {facs.data?.length === 0 && <EmptyState />}
           <div className="grid gap-4 md:grid-cols-2">
-            {facs.data?.map((f) => (
+            {facilities.map(({ facility: f, distance }) => (
               <div key={f.id} className="rounded-xl border bg-card p-4" data-testid={`facility-card-${f.id}`}>
                 <div className="flex flex-wrap items-center gap-2"><h3 className="font-heading font-semibold">{f.name}</h3><ToneBadge tone="blue">{t(`storage.facilityType.${f.facility_type}`)}</ToneBadge><DemoBadge show={f.is_demo} /></div>
-                <p className="text-sm text-muted-foreground">{ref.district(f.district_id)} · {f.address}</p>
+                <p className="text-sm text-muted-foreground">{f.village}, {f.city}, {ref.district(f.district_id)} · {f.address} · {f.pincode}</p>
+                {distance != null && <p className="mt-1 text-xs text-muted-foreground" data-testid={`facility-distance-${f.id}`}>Approx. {distance.toFixed(1)} km away (straight line)</p>}
                 <p className="mt-1 text-sm">{t("storage.rate")}: <b>{inr(f.rate_per_tonne_month)}</b>{t("unit.perTonneMonth")} · {t("storage.minDuration", { n: f.min_duration_days })}</p>
                 {f.capacity && <div className="mt-3"><CapacityBar cap={f.capacity} testid={`facility-capacity-${f.id}`} /></div>}
                 <MediaGallery images={f.images} entityType="facility" entityId={f.id} label="Facility photos" />
-                <Button className="mt-3" size="sm" onClick={() => setBookFor(f)} data-testid={`facility-book-${f.id}`}>{t("storage.book")}</Button>
+                <div className="mt-3 flex flex-wrap gap-2"><Button size="sm" onClick={() => setBookFor(f)} data-testid={`facility-book-${f.id}`}>{t("storage.book")}</Button>{directionsUrl(f.latitude, f.longitude) ? <a href={directionsUrl(f.latitude, f.longitude)!} target="_blank" rel="noreferrer" data-testid={`facility-directions-${f.id}`} className="inline-flex h-9 items-center gap-2 rounded-md border px-3 text-sm font-medium hover:bg-muted"><Navigation className="size-4" />Get directions</a> : <span className="text-xs text-muted-foreground" data-testid={`facility-directions-unavailable-${f.id}`}>Directions unavailable until the facility location is verified.</span>}</div>
               </div>
             ))}
           </div>
@@ -102,7 +116,8 @@ export default function Storage() {
             <div key={b.id} className="flex flex-col gap-2 rounded-xl border bg-card p-4 sm:flex-row sm:items-center" data-testid={`my-booking-${b.id}`}>
               <div className="flex-1"><div className="flex flex-wrap items-center gap-2"><span className="font-semibold">{b.facility_name}</span><StatusBadge status={b.status} /></div>
                 <div className="text-sm text-muted-foreground">{ref.crop(b.crop_id)} · {tonne(b.qty_kg)} · {fmtDate(b.start_date)} – {fmtDate(b.end_date)} · {t("storage.estimate")} {inr(b.estimated_cost)}</div>
-                {b.decision_note && <div className="text-xs">{b.decision_note}</div>}</div>
+                {b.facility_address && <div className="mt-1 text-xs text-muted-foreground">{b.facility_address}{b.facility_contact_phone ? ` · ${b.facility_contact_phone}` : ""}</div>}{b.decision_note && <div className="text-xs">{b.decision_note}</div>}</div>
+              {directionsUrl(b.facility_latitude, b.facility_longitude) && <a href={directionsUrl(b.facility_latitude, b.facility_longitude)!} target="_blank" rel="noreferrer" data-testid={`booking-directions-${b.id}`} className="inline-flex h-9 items-center gap-2 rounded-md border px-3 text-sm font-medium hover:bg-muted"><Navigation className="size-4" />Get directions</a>}
               {(b.status === "requested" || (b.status === "approved" && b.received_qty_kg === 0)) && <Button size="sm" variant="ghost" onClick={() => cancel.mutate(b.id)} data-testid={`my-booking-cancel-${b.id}`}>{t("storage.cancel")}</Button>}
             </div>
           ))}

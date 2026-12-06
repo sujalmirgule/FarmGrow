@@ -1,21 +1,15 @@
 import { useState } from "react";
-import { Link, Navigate, useNavigate } from "react-router-dom";
+import { Link, Navigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { useQuery } from "@tanstack/react-query";
 import { Show, SignIn, SignUp } from "@clerk/react";
 import {
-  ArrowRight, BadgeCheck, CalendarClock, Check, ChevronRight, Headphones, Leaf, Loader2,
-  Mic, PackageCheck, Play, PlayCircle, ShieldCheck, Snowflake, Sprout, Store, Thermometer,
+  ArrowRight, BadgeCheck, CalendarClock, Check, ChevronRight, Headphones, Leaf,
+  Mic, PackageCheck, Play, ShieldCheck, Snowflake, Sprout, Store, Thermometer,
   Tractor, UsersRound, Warehouse,
 } from "lucide-react";
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
-import { demoSession, startDemo } from "@/lib/demo";
-import { errorMessage } from "@/lib/api";
-import { toast } from "sonner";
-import type { Role } from "@/types/api";
-import { buttonVariants } from "@/components/ui/button";
 import { LanguageToggle } from "@/components/AppShell";
-import { DemoBadge, ToneBadge } from "@/components/common";
+import { ToneBadge } from "@/components/common";
 import { apiGet } from "@/lib/api";
 import { fmtDate, inr } from "@/lib/format";
 import { useReference } from "@/hooks/useData";
@@ -26,62 +20,6 @@ const FARMER_IMAGE = "https://images.unsplash.com/photo-1530507629858-e4977d30e9
 const MARKET_IMAGE = "https://images.unsplash.com/photo-1688013753619-deb0a2fd6fc5?crop=entropy&cs=srgb&fm=jpg&q=85&w=1200";
 const STORAGE_IMAGE = "https://images.unsplash.com/photo-1655575900119-2f19ba5718d0?crop=entropy&cs=srgb&fm=jpg&q=85&w=1200";
 
-const DEMO_OPTIONS: { r: Role; icon: typeof Sprout }[] = [
-  { r: "farmer", icon: Sprout }, { r: "trader", icon: Store }, { r: "storage_manager", icon: Warehouse }, { r: "admin", icon: ShieldCheck },
-];
-
-export function DemoPicker({ open, onOpenChange }: { open: boolean; onOpenChange: (o: boolean) => void }) {
-  const { t } = useTranslation();
-  const nav = useNavigate();
-  const [busy, setBusy] = useState<Role | null>(null);
-  const go = async (r: Role) => {
-    setBusy(r);
-    try { await startDemo(r); nav("/app", { replace: true }); } catch (e) { toast.error(errorMessage(e)); } finally { setBusy(null); }
-  };
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-xl" data-testid="demo-picker-dialog">
-        <DialogTitle className="font-heading text-xl">{t("demo.pickTitle")}</DialogTitle>
-        <DialogDescription>{t("demo.pickSub")}</DialogDescription>
-        <div className="mt-2 grid gap-3 sm:grid-cols-2">
-          {DEMO_OPTIONS.map(({ r, icon: Icon }) => (
-            <button key={r} type="button" disabled={!!busy} onClick={() => void go(r)} data-testid={`demo-login-${r}`}
-              className="flex min-h-28 flex-col items-start gap-2 rounded-xl border bg-card p-4 text-left transition-[background-color,border-color,transform] hover:border-primary hover:bg-[#F0F5EE] active:scale-[0.99] disabled:opacity-60">
-              <span className="flex w-full items-center justify-between">
-                <Icon className="size-5 text-primary" />
-                {busy === r && <Loader2 className="size-4 animate-spin text-muted-foreground" />}
-              </span>
-              <span className="font-heading font-semibold">{t(`demo.as_${r}`)}</span>
-              <span className="text-xs text-muted-foreground">{t(`demo.d_${r}`)}</span>
-            </button>
-          ))}
-        </div>
-        <div className="mt-2 rounded-lg bg-muted/60 p-3 text-sm">
-          <div className="font-medium">{t("demo.orReal")}</div>
-          <p className="text-xs text-muted-foreground">{t("demo.realNote")}</p>
-          <div className="mt-2 flex gap-2">
-            <Link to="/sign-up" className={buttonVariants({ size: "sm" })} data-testid="demo-picker-signup-link">{t("landing.getStarted")}</Link>
-            <Link to="/sign-in" className={buttonVariants({ size: "sm", variant: "outline" })} data-testid="demo-picker-signin-link">{t("landing.signIn")}</Link>
-          </div>
-        </div>
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-function DemoButton({ className, testid }: { className?: string; testid: string }) {
-  const { t } = useTranslation();
-  const [open, setOpen] = useState(false);
-  return (
-    <>
-      <button type="button" onClick={() => setOpen(true)} data-testid={testid}
-        className={buttonVariants({ size: "lg", className: `h-12 gap-2 bg-[#D96B27] px-6 font-semibold text-white shadow-[0_10px_24px_rgba(217,107,39,.22)] transition-[background-color,transform,box-shadow] hover:bg-[#BC541B] hover:-translate-y-0.5 ${className ?? ""}` })}>
-        <PlayCircle className="size-5" />{t("demo.explore")}
-      </button>
-      <DemoPicker open={open} onOpenChange={setOpen} />
-    </>
-  );
-}
 
 function TopBar() {
   const { t } = useTranslation();
@@ -101,7 +39,6 @@ function TopBar() {
         </nav>
         <div className="ml-auto flex items-center gap-2 lg:ml-2">
           <LanguageToggle className="hidden sm:inline-flex" />
-          <DemoButton testid="nav-demo-dropdown-button" className="hidden h-9 px-3 text-sm sm:inline-flex" />
           <Link to="/sign-in" className="hidden px-2 text-sm font-semibold text-[#1A432F] transition-colors hover:text-[#D96B27] sm:inline-flex" data-testid="nav-login-button">{t("landing.signIn")}</Link>
           <Link to="/sign-up" className="inline-flex h-10 items-center rounded-lg bg-[#1A432F] px-4 text-sm font-semibold text-white transition-[background-color,transform] hover:-translate-y-0.5 hover:bg-[#0E2417]" data-testid="nav-register-button">Register</Link>
         </div>
@@ -116,7 +53,6 @@ export function SignInPage() {
       <TopBar />
       <div className="flex flex-col items-center justify-center gap-6 px-4 py-10" data-testid="sign-in-page">
         <SignIn routing="path" path="/sign-in" signUpUrl="/sign-up" withSignUp />
-        <DemoButton testid="auth-explore-demo-button" />
       </div>
     </div>
   );
@@ -128,7 +64,6 @@ export function SignUpPage() {
       <TopBar />
       <div className="flex flex-col items-center justify-center gap-6 px-4 py-10" data-testid="sign-up-page">
         <SignUp routing="path" path="/sign-up" signInUrl="/sign-in" />
-        <DemoButton testid="auth-explore-demo-button" />
       </div>
     </div>
   );
@@ -148,7 +83,7 @@ function PriceStrip() {
               <div className="font-heading font-semibold">{ref.crop(p.crop_id)}</div>
               <div className="text-xs text-muted-foreground">{ref.market(p.market_id)}</div>
             </div>
-            {p.source === "demo" ? <DemoBadge /> : <ToneBadge tone={p.source === "agmarknet" ? "green" : "blue"}>{t(`prices.src.${p.source}`)}</ToneBadge>}
+            <ToneBadge tone={p.source === "agmarknet" ? "green" : "blue"}>{t(`prices.src.${p.source}`)}</ToneBadge>
           </div>
           <div className="mt-3 font-heading text-xl font-bold tabular-nums">{inr(p.modal_price)}<span className="text-sm font-normal text-muted-foreground">{t("unit.perQtl")}</span></div>
           <div className="mt-1 text-xs text-muted-foreground">{t("prices.priceDate")}: {fmtDate(p.price_date)}</div>
@@ -160,23 +95,16 @@ function PriceStrip() {
 
 type RoleKey = "farmer" | "trader" | "storage_manager";
 
+// Kept only to preserve the approved role-card layout; it now leads to real registration.
+function RoleDemoLink({ className }: { role: RoleKey; testid: string; className?: string }) {
+  return <Link to="/sign-up" data-testid="role-action-register-secondary" className={className}>Create account <ArrowRight className="size-4" /></Link>;
+}
+
 const ROLE_CONTENT: Record<RoleKey, { label: string; title: string; body: string; image: string; icon: typeof Sprout; points: string[] }> = {
   farmer: { label: "For farmers", title: "Declare earlier. Decide with more options.", body: "Share your expected harvest, find suitable buyer requirements and reserve cold storage before the rush.", image: FARMER_IMAGE, icon: Sprout, points: ["Harvest declarations and listings", "Buyer requirement matching", "Storage booking and sell-versus-store support"] },
   trader: { label: "For traders", title: "See supply before it reaches the mandi.", body: "Post grade and delivery requirements, assess matching lots and coordinate offers directly with growers.", image: MARKET_IMAGE, icon: Store, points: ["Grade-wise requirement posting", "Direct offer negotiation", "Collective supply visibility"] },
   storage_manager: { label: "For cold storage", title: "Put verified capacity to work.", body: "Publish rooms and pricing, approve bookings, record intake and keep active lots visible to the right people.", image: STORAGE_IMAGE, icon: Warehouse, points: ["Facility and room capacity", "Booking approvals and intake", "Active storage monitoring"] },
 };
-
-function RoleDemoLink({ role, testid, className }: { role: RoleKey; testid: string; className?: string }) {
-  const navigate = useNavigate();
-  const [busy, setBusy] = useState(false);
-  const launch = async () => {
-    setBusy(true);
-    try { await startDemo(role); navigate("/app"); } catch (error) { toast.error(errorMessage(error)); } finally { setBusy(false); }
-  };
-  return <button type="button" disabled={busy} onClick={() => void launch()} data-testid={testid} className={className}>
-    {busy ? <Loader2 className="size-4 animate-spin" /> : <Play className="size-4 fill-current" />} Explore as {role === "storage_manager" ? "Cold Storage" : role[0].toUpperCase() + role.slice(1)}
-  </button>;
-}
 
 export default function Landing() {
   const [activeSolution, setActiveSolution] = useState<"preharvest" | "marketplace" | "coldchain">("preharvest");
@@ -192,7 +120,7 @@ export default function Landing() {
   const SolutionIcon = solution.icon;
   return (
     <div className="min-h-dvh overflow-x-hidden bg-[#FBF9F4] text-[#12261A]">
-      {demoSession() ? <Navigate to="/app" replace /> : <Show when="signed-in"><Navigate to="/app" replace /></Show>}
+      <Show when="signed-in"><Navigate to="/app" replace /></Show>
       <TopBar />
 
       <main>
@@ -206,14 +134,8 @@ export default function Landing() {
               <h1 className="mt-5 max-w-4xl font-heading text-5xl font-semibold leading-[1.05] tracking-[-.045em] text-[#FBF9F4] sm:text-6xl lg:text-7xl" data-testid="hero-title">Plan better.<br />Connect earlier.<br /><span className="text-[#F2A161]">Preserve more.</span></h1>
               <p className="mt-7 max-w-2xl text-base leading-7 text-[#CAD7CF] sm:text-lg" data-testid="hero-tagline">FarmGrow connects farmers, buyers and cold-storage facilities before and after harvest—so every decision has more time, context and care behind it.</p>
               <div className="mt-9 flex flex-wrap gap-3">
-                <a href="#roles" data-testid="hero-cta-explore-demo" className="inline-flex h-12 items-center gap-2 rounded-lg bg-[#D96B27] px-5 text-sm font-bold text-white shadow-[0_10px_26px_rgba(217,107,39,.24)] transition-[background-color,transform] hover:-translate-y-0.5 hover:bg-[#BC541B]">Explore platform roles <ArrowRight className="size-4" /></a>
+                <a href="#roles" data-testid="hero-cta-explore-roles" className="inline-flex h-12 items-center gap-2 rounded-lg bg-[#D96B27] px-5 text-sm font-bold text-white shadow-[0_10px_26px_rgba(217,107,39,.24)] transition-[background-color,transform] hover:-translate-y-0.5 hover:bg-[#BC541B]">Explore platform roles <ArrowRight className="size-4" /></a>
                 <Link to="/sign-up" data-testid="hero-cta-register" className="inline-flex h-12 items-center gap-2 rounded-lg border border-[#C4D1C8]/45 bg-white/5 px-5 text-sm font-bold text-white transition-[background-color,border-color] hover:border-white hover:bg-white/10">Start real registration <ChevronRight className="size-4" /></Link>
-              </div>
-              <div className="mt-10 flex flex-wrap items-center gap-2" data-testid="hero-demo-options">
-                <span className="mr-1 font-mono text-[10px] uppercase tracking-[.16em] text-[#AFC0B3]">Instant demo</span>
-                <RoleDemoLink role="farmer" testid="hero-demo-farmer-btn" className="inline-flex h-9 items-center gap-2 rounded-full border border-[#42604D] px-3 text-xs font-semibold text-[#F7F1E7] transition-[background-color,border-color] hover:border-[#D96B27] hover:bg-white/10" />
-                <RoleDemoLink role="trader" testid="hero-demo-trader-btn" className="inline-flex h-9 items-center gap-2 rounded-full border border-[#42604D] px-3 text-xs font-semibold text-[#F7F1E7] transition-[background-color,border-color] hover:border-[#D96B27] hover:bg-white/10" />
-                <RoleDemoLink role="storage_manager" testid="hero-demo-storage-btn" className="inline-flex h-9 items-center gap-2 rounded-full border border-[#42604D] px-3 text-xs font-semibold text-[#F7F1E7] transition-[background-color,border-color] hover:border-[#D96B27] hover:bg-white/10" />
               </div>
             </div>
             <div className="hidden self-end lg:col-span-5 lg:block" data-testid="hero-context-panel">

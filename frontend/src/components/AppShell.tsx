@@ -1,19 +1,16 @@
 import { useState } from "react";
-import { Link, NavLink, Navigate, Outlet, useLocation, useNavigate } from "react-router-dom";
+import { Link, NavLink, Navigate, Outlet, useLocation } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { useQuery } from "@tanstack/react-query";
 import { Show, UserButton } from "@clerk/react";
 import {
   Bell, Boxes, ClipboardList, Handshake, LayoutDashboard, Menu, PackageSearch, ShieldCheck, Sprout, Tags, Users,
-  Warehouse, BookOpenCheck, Snowflake, ScrollText, UsersRound, Calculator, UserCog, Truck, MessagesSquare, LogOut, Repeat,
+  Warehouse, BookOpenCheck, Snowflake, ScrollText, UsersRound, Calculator, UserCog, Truck, MessagesSquare,
 } from "lucide-react";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 import { apiGet } from "@/lib/api";
 import { useMe } from "@/hooks/useData";
-import { demoSession, exitDemo, startDemo } from "@/lib/demo";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import type { NotificationList, Role } from "@/types/api";
 import { FloatingAssistant } from "@/components/FloatingAssistant";
@@ -91,37 +88,6 @@ function Brand() {
   );
 }
 
-const DEMO_ROLES: Role[] = ["farmer", "trader", "storage_manager", "admin"];
-
-function DemoControls() {
-  const { t } = useTranslation();
-  const nav = useNavigate();
-  const current = demoSession()?.role;
-  const switchTo = async (r: Role) => {
-    // Full reload: guarantees no component or cache keeps the previous role's data.
-    try { await startDemo(r); window.location.assign("/app"); } catch { toast.error(t("errors.generic")); }
-  };
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger render={<Button variant="outline" size="sm" className="gap-1.5" data-testid="demo-switch-role-button" />}>
-        <Repeat className="size-4" /><span className="hidden sm:inline">{t("demo.switchRole")}</span>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-60">
-        <DropdownMenuGroup>
-          <DropdownMenuLabel>{t("demo.switchRole")}</DropdownMenuLabel>
-          {DEMO_ROLES.map((r) => (
-            <DropdownMenuItem key={r} disabled={r === current} onClick={() => void switchTo(r)} data-testid={`demo-switch-${r}`}>{t(`role.${r}`)}</DropdownMenuItem>
-          ))}
-        </DropdownMenuGroup>
-        <DropdownMenuSeparator />
-        <DropdownMenuItem onClick={() => { exitDemo(); nav("/", { replace: true }); }} data-testid="demo-exit-button">
-          <LogOut className="size-4" />{t("demo.exit")}
-        </DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
-  );
-}
-
 function Shell() {
   const { t } = useTranslation();
   const me = useMe();
@@ -152,9 +118,6 @@ function Shell() {
             <Menu />
           </Button>
           <div className="lg:hidden"><Brand /></div>
-          {me.data.is_demo && (
-            <span data-testid="demo-mode-indicator" className="rounded-full bg-[#F59E0B] px-2.5 py-1 text-[11px] font-bold tracking-wider text-[#1C1917]">{t("demo.mode")}</span>
-          )}
           <div className="ml-auto flex items-center gap-2">
             <LanguageToggle className="hidden sm:inline-flex" />
             <Link to="/app/notifications" data-testid="notification-bell" aria-label={t("nav.notifications")}
@@ -166,7 +129,7 @@ function Shell() {
                 </span>
               )}
             </Link>
-            {me.data.is_demo ? <DemoControls /> : <div data-testid="user-menu"><UserButton /></div>}
+            <div data-testid="user-menu"><UserButton /></div>
           </div>
         </header>
         <main className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
@@ -188,7 +151,6 @@ function Shell() {
 
 export function RequireSignIn({ children }: { children: React.ReactNode }) {
   const loc = useLocation();
-  if (demoSession()) return <>{children}</>;
   return (
     <>
       <Show when="signed-in">{children}</Show>

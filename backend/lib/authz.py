@@ -39,28 +39,7 @@ def _clerk_profile(clerk_user_id: str) -> dict:
     return {"email": primary["email_address"] if primary else None, "name": name, "is_admin": is_admin}
 
 
-DEMO_SECRET = os.environ.get("WEBHOOK_CRON_SECRET", "") + ":demo"
-
-
-def demo_token(user_id: str) -> str:
-    import jwt
-    from datetime import timedelta
-    return jwt.encode({"sub": user_id, "demo": True, "exp": datetime.now(timezone.utc) + timedelta(hours=12)},
-                      DEMO_SECRET, algorithm="HS256")
-
-
 async def current_member(request: Request, s: AsyncSession = Depends(get_session)) -> User:
-    auth = request.headers.get("authorization", "")
-    if auth.startswith("Demo "):  # one-click demo session: only ever resolves to seeded is_demo users
-        import jwt
-        try:
-            claims = jwt.decode(auth[5:], DEMO_SECRET, algorithms=["HS256"])
-        except jwt.PyJWTError:
-            raise HTTPException(401, "Demo session expired")
-        member = (await s.execute(select(User).where(User.id == claims["sub"], User.is_demo.is_(True)))).scalar_one_or_none()
-        if not member:
-            raise HTTPException(401, "Demo session invalid")
-        return member
     user = require_user(request)
     uid = user["user_id"]
     member = (await s.execute(select(User).where(User.clerk_user_id == uid))).scalar_one_or_none()

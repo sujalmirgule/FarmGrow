@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useQuery } from "@tanstack/react-query";
-import { Plus } from "lucide-react";
+import { MapPin, Navigation, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -9,7 +9,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { CapacityBar, DemoBadge, DistrictSelect, EmptyState, Field, NativeSelect, PageHeader, StatusBadge, ToneBadge } from "@/components/common";
 import { LifeBadge } from "@/pages/Storage";
 import { MediaGallery } from "@/components/MediaGallery";
-import { apiGet, apiPost } from "@/lib/api";
+import { apiGet, apiPatch, apiPost } from "@/lib/api";
+import { directionsUrl } from "@/lib/maps";
 import { fmtDate, inr, tonne, todayIso } from "@/lib/format";
 import { useAction } from "@/hooks/useAction";
 import { useReference } from "@/hooks/useData";
@@ -21,7 +22,7 @@ const n = (v: string) => (v === "" ? null : Number(v));
 
 function FacilityDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o: boolean) => void }) {
   const { t } = useTranslation();
-  const [f, setF] = useState({ name: "", address: "", district_id: "", facility_type: "cold", contact_phone: "", description: "", rate_per_tonne_month: "", min_duration_days: "30" });
+  const [f, setF] = useState({ name: "", address: "", state: "Maharashtra", city: "", village: "", pincode: "", latitude: "", longitude: "", google_maps_url: "", district_id: "", facility_type: "cold", contact_phone: "", description: "", rate_per_tonne_month: "", min_duration_days: "30" });
   const [chambers, setChambers] = useState<ChamberDraft[]>([emptyChamber()]);
   const save = useAction((b: object) => apiPost<Facility>("/manager/facilities", b), t("storage.newFacility"), () => onOpenChange(false));
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => setF({ ...f, [k]: e.target.value });
@@ -31,13 +32,21 @@ function FacilityDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (
         <DialogHeader><DialogTitle>{t("storage.newFacility")}</DialogTitle></DialogHeader>
         <form id="fac-form" className="grid gap-3 sm:grid-cols-2" onSubmit={(e) => {
           e.preventDefault();
-          save.mutate({ ...f, district_id: Number(f.district_id), contact_phone: f.contact_phone || null, description: f.description || null,
+          save.mutate({ ...f, district_id: Number(f.district_id), latitude: Number(f.latitude), longitude: Number(f.longitude), contact_phone: f.contact_phone || null, description: f.description || null,
             rate_per_tonne_month: Number(f.rate_per_tonne_month), min_duration_days: Number(f.min_duration_days),
             chambers: chambers.map((c) => ({ name: c.name, capacity_kg: Number(c.capacity_kg), temp_c_min: n(c.temp_c_min), temp_c_max: n(c.temp_c_max) })) });
         }}>
           <Field label={t("common.select") + " — " + t("storage.mgrFacilities")}><Input required minLength={3} placeholder="Name" value={f.name} onChange={set("name")} data-testid="facility-name-input" /></Field>
           <Field label={t("common.district")}><DistrictSelect value={f.district_id} onChange={(v) => setF({ ...f, district_id: v })} testid="facility-district-select" /></Field>
           <Field label={t("storage.address")} className="sm:col-span-2"><Input required minLength={5} value={f.address} onChange={set("address")} data-testid="facility-address-input" /></Field>
+          <Field label="State"><Input required value={f.state} onChange={set("state")} data-testid="facility-state-input" /></Field>
+          <Field label="City"><Input required value={f.city} onChange={set("city")} data-testid="facility-city-input" /></Field>
+          <Field label="Village"><Input required value={f.village} onChange={set("village")} data-testid="facility-village-input" /></Field>
+          <Field label="PIN code"><Input required inputMode="numeric" pattern="[0-9]{6}" value={f.pincode} onChange={set("pincode")} data-testid="facility-pincode-input" /></Field>
+          <Field label="Latitude"><Input required type="number" step="0.000001" min="-90" max="90" value={f.latitude} onChange={set("latitude")} data-testid="facility-latitude-input" /></Field>
+          <Field label="Longitude"><Input required type="number" step="0.000001" min="-180" max="180" value={f.longitude} onChange={set("longitude")} data-testid="facility-longitude-input" /></Field>
+          <Field label="Google Maps share link" className="sm:col-span-2"><Input required type="url" placeholder="https://maps.app.goo.gl/..." value={f.google_maps_url} onChange={set("google_maps_url")} data-testid="facility-maps-link-input" /></Field>
+          <div className="flex flex-wrap gap-2 sm:col-span-2"><Button type="button" size="sm" variant="outline" onClick={() => navigator.geolocation?.getCurrentPosition((position) => setF({ ...f, latitude: position.coords.latitude.toFixed(6), longitude: position.coords.longitude.toFixed(6) }))} data-testid="facility-use-location-button"><MapPin className="size-4" />Use my current location</Button>{directionsUrl(Number(f.latitude), Number(f.longitude)) && <a className="text-sm font-medium text-primary underline" target="_blank" rel="noreferrer" href={directionsUrl(Number(f.latitude), Number(f.longitude))!} data-testid="facility-location-preview">Preview directions</a>}</div>
           <Field label="Type"><NativeSelect value={f.facility_type} onChange={set("facility_type")} data-testid="facility-type-select">
             {["cold", "ambient", "controlled_atmosphere"].map((x) => <option key={x} value={x}>{t(`storage.facilityType.${x}`)}</option>)}</NativeSelect></Field>
           <Field label={`${t("storage.contact")} (${t("common.optional")})`}><Input pattern="[6-9][0-9]{9}" value={f.contact_phone} onChange={set("contact_phone")} data-testid="facility-phone-input" /></Field>
@@ -71,6 +80,7 @@ export function ManagerFacilities() {
   const ref = useReference();
   const q = useQuery({ queryKey: ["manager-facilities"], queryFn: () => apiGet<Facility[]>("/manager/facilities") });
   const [open, setOpen] = useState(false);
+  const updateLocation = useAction(({ id, body }: { id: string; body: object }) => apiPatch<Facility>(`/manager/facilities/${id}`, body));
   return (
     <div>
       <PageHeader title={t("storage.mgrFacilities")} action={<Button onClick={() => setOpen(true)} data-testid="new-facility-button"><Plus />{t("storage.newFacility")}</Button>} />
@@ -80,6 +90,8 @@ export function ManagerFacilities() {
           <div key={f.id} className="rounded-xl border bg-card p-4" data-testid={`mgr-facility-${f.id}`}>
             <div className="flex flex-wrap items-center gap-2"><h3 className="font-heading text-lg font-semibold">{f.name}</h3><StatusBadge status={f.status} /><DemoBadge show={f.is_demo} /></div>
             <p className="text-sm text-muted-foreground">{ref.district(f.district_id)} · {f.address} · {inr(f.rate_per_tonne_month)}{t("unit.perTonneMonth")}</p>
+            <p className="mt-1 text-xs text-muted-foreground" data-testid={`facility-location-${f.id}`}>{f.village}, {f.city} · {f.pincode} · {f.latitude.toFixed(6)}, {f.longitude.toFixed(6)}</p>
+            <div className="mt-2 flex flex-wrap gap-2"><a href={directionsUrl(f.latitude, f.longitude)!} target="_blank" rel="noreferrer" data-testid={`manager-facility-directions-${f.id}`} className="inline-flex h-9 items-center gap-2 rounded-md border px-3 text-sm font-medium hover:bg-muted"><Navigation className="size-4" />Open location</a><Button size="sm" variant="ghost" onClick={() => updateLocation.mutate({ id: f.id, body: { google_maps_url: f.google_maps_url } })} disabled={updateLocation.isPending} data-testid={`manager-facility-location-save-${f.id}`}>Confirm location</Button></div>
             {f.status === "pending" && <p className="mt-2 text-sm text-amber-800">{t("storage.awaiting")}</p>}
             {f.status === "rejected" && <p className="mt-2 text-sm text-red-800">{t("storage.rejectedNote", { note: f.review_note ?? "" })}</p>}
             <MediaGallery images={f.images} entityType="facility" entityId={f.id} editable label="Facility photos" />

@@ -2,6 +2,7 @@
 frontend/src/types/api.ts — change both in the same edit."""
 
 from datetime import date, datetime
+from urllib.parse import urlparse
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
@@ -451,6 +452,13 @@ class ChamberIn(BaseModel):
 class FacilityIn(BaseModel):
     name: str = Field(min_length=3, max_length=160)
     address: str = Field(min_length=5, max_length=300)
+    state: str = Field(default="Maharashtra", min_length=2, max_length=80)
+    city: str = Field(min_length=2, max_length=120)
+    village: str = Field(min_length=2, max_length=120)
+    pincode: str = Field(pattern=r"^\d{6}$")
+    latitude: float = Field(ge=-90, le=90)
+    longitude: float = Field(ge=-180, le=180)
+    google_maps_url: str = Field(min_length=10, max_length=1000)
     district_id: int
     facility_type: Literal["cold", "ambient", "controlled_atmosphere"] = "cold"
     contact_phone: str | None = Field(default=None, pattern=r"^[6-9]\d{9}$")
@@ -459,12 +467,37 @@ class FacilityIn(BaseModel):
     min_duration_days: int = Field(default=30, ge=1, le=365)
     chambers: list[ChamberIn] = Field(min_length=1, max_length=50)
 
+    @model_validator(mode="after")
+    def _location(self):
+        host = (urlparse(self.google_maps_url).hostname or "").lower()
+        if host not in {"www.google.com", "google.com", "maps.app.goo.gl", "goo.gl"}:
+            raise ValueError("google_maps_url must be a Google Maps share link")
+        return self
+
 
 class FacilityPatch(BaseModel):
     description: str | None = Field(default=None, max_length=2000)
     contact_phone: str | None = Field(default=None, pattern=r"^[6-9]\d{9}$")
     rate_per_tonne_month: float | None = Field(default=None, gt=0, le=1_000_000)
     min_duration_days: int | None = Field(default=None, ge=1, le=365)
+    address: str | None = Field(default=None, min_length=5, max_length=300)
+    state: str | None = Field(default=None, min_length=2, max_length=80)
+    city: str | None = Field(default=None, min_length=2, max_length=120)
+    village: str | None = Field(default=None, min_length=2, max_length=120)
+    pincode: str | None = Field(default=None, pattern=r"^\d{6}$")
+    latitude: float | None = Field(default=None, ge=-90, le=90)
+    longitude: float | None = Field(default=None, ge=-180, le=180)
+    google_maps_url: str | None = Field(default=None, min_length=10, max_length=1000)
+
+    @model_validator(mode="after")
+    def _coordinates_together(self):
+        if (self.latitude is None) != (self.longitude is None):
+            raise ValueError("latitude and longitude must be updated together")
+        if self.google_maps_url:
+            host = (urlparse(self.google_maps_url).hostname or "").lower()
+            if host not in {"www.google.com", "google.com", "maps.app.goo.gl", "goo.gl"}:
+                raise ValueError("google_maps_url must be a Google Maps share link")
+        return self
 
 
 class CapacityOut(BaseModel):
@@ -492,6 +525,13 @@ class FacilityOut(ORM):
     manager_name: str | None = None
     name: str
     address: str
+    state: str
+    city: str
+    village: str
+    pincode: str
+    latitude: float
+    longitude: float
+    google_maps_url: str
     district_id: int
     facility_type: str
     contact_phone: str | None
@@ -531,6 +571,11 @@ class BookingOut(ORM):
     id: str
     facility_id: str
     facility_name: str | None = None
+    facility_address: str | None = None
+    facility_contact_phone: str | None = None
+    facility_latitude: float | None = None
+    facility_longitude: float | None = None
+    facility_google_maps_url: str | None = None
     chamber_id: str
     chamber_name: str | None = None
     requester_id: str
