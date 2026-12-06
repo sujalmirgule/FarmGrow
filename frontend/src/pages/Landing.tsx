@@ -106,7 +106,7 @@ const ROLE_CONTENT: Record<RoleKey, { label: string; title: string; body: string
   storage_manager: { label: "For cold storage", title: "Put verified capacity to work.", body: "Publish rooms and pricing, approve bookings, record intake and keep active lots visible to the right people.", image: STORAGE_IMAGE, icon: Warehouse, points: ["Facility and room capacity", "Booking approvals and intake", "Active storage monitoring"] },
 };
 
-export default function Landing() {
+export default function Landing({ redirectSignedIn = true }: { redirectSignedIn?: boolean }) {
   const [activeSolution, setActiveSolution] = useState<"preharvest" | "marketplace" | "coldchain">("preharvest");
   const [activeRole, setActiveRole] = useState<RoleKey>("farmer");
   const [voicePlaying, setVoicePlaying] = useState(false);
@@ -120,7 +120,7 @@ export default function Landing() {
   const SolutionIcon = solution.icon;
   return (
     <div className="min-h-dvh overflow-x-hidden bg-[#FBF9F4] text-[#12261A]">
-      <Show when="signed-in"><Navigate to="/app" replace /></Show>
+      {redirectSignedIn && <Show when="signed-in"><Navigate to="/app" replace /></Show>}
       <TopBar />
 
       <main>

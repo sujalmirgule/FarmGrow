@@ -17,7 +17,10 @@ const appearance = {
 
 interface ClerkConfig { enabled: boolean; publishable_key: string; proxy_url: string }
 
-export default function ClerkAuthProvider({ children }: { children: React.ReactNode }) {
+export default function ClerkAuthProvider({ children, unconfigured }: {
+  children: React.ReactNode;
+  unconfigured: React.ReactNode;
+}) {
   const navigate = useNavigate();
   const [config, setConfig] = useState<ClerkConfig | null>(null);
   const [unavailable, setUnavailable] = useState(false);
@@ -27,7 +30,7 @@ export default function ClerkAuthProvider({ children }: { children: React.ReactN
     const load = async (attempt = 0) => {
       try {
         const cfg = (await (await fetch("/api/clerk/config")).json()) as ClerkConfig;
-        if (cfg.enabled) {
+        if (typeof cfg.enabled === "boolean") {
           if (!cancelled) setConfig(cfg);
           return;
         }
@@ -49,6 +52,7 @@ export default function ClerkAuthProvider({ children }: { children: React.ReactN
 
   if (unavailable) return <p style={{ padding: 24 }}>Sign-in is unavailable right now. Refresh the page to try again.</p>;
   if (!config) return null;
+  if (!config.enabled) return unconfigured;
   return (
     <ClerkProvider
       publishableKey={config.publishable_key}

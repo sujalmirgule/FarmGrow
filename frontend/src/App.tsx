@@ -25,7 +25,12 @@ function Only({ roles, children }: { roles: Role[]; children: React.ReactNode })
 
 export default function App() {
   return (
-    <ClerkAuthProvider>
+    <ClerkAuthProvider unconfigured={
+      <Routes>
+        <Route path="/" element={<Landing redirectSignedIn={false} />} />
+        <Route path="*" element={<p className="p-6">Sign-in is unavailable. Configure Clerk to access this page.</p>} />
+      </Routes>
+    }>
       <Routes>
         <Route path="/" element={<Landing />} />
         <Route path="/sign-in/*" element={<SignInPage />} />
