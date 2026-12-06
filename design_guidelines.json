@@ -1,0 +1,219 @@
+{
+  "theme": "light",
+  "archetype": "ARCHETYPE 1: ORGANIC & EARTHY (Trust, Growth, Calm) blended with Precision SaaS for Agri-Trade",
+  "colors": {
+    "accent": "#1E6B38",
+    "on_accent": "#FFFFFF",
+    "surfaces": [
+      {
+        "name": "page",
+        "kind": "solid",
+        "bg": "#F8FAF6",
+        "on_bg": "#1C2D1F",
+        "on_bg_muted": "#4B5B4E",
+        "roles": {
+          "link": "#1E6B38",
+          "error": "#B91C1C",
+          "success": "#15803D",
+          "warning": "#B45309",
+          "info": "#0369A1",
+          "border": "#DCE5DB",
+          "ring": "#1E6B38"
+        }
+      },
+      {
+        "name": "panel",
+        "kind": "solid",
+        "bg": "#FFFFFF",
+        "on_bg": "#1C2D1F",
+        "on_bg_muted": "#516354",
+        "roles": {
+          "link": "#1E6B38",
+          "error": "#B91C1C",
+          "success": "#15803D",
+          "warning": "#B45309",
+          "border": "#E2EBE1"
+        }
+      },
+      {
+        "name": "panel_secondary",
+        "kind": "solid",
+        "bg": "#F0F5EE",
+        "on_bg": "#142416",
+        "on_bg_muted": "#495C4C",
+        "roles": {
+          "border": "#D5E3D3",
+          "highlight": "#1E6B38"
+        }
+      },
+      {
+        "name": "hero",
+        "kind": "image",
+        "contrast_against": "#0D1E10",
+        "guarantee": "scrim: linear-gradient(135deg, rgba(13,30,16,0.92) 0%, rgba(20,48,25,0.85) 60%, rgba(28,68,36,0.78) 100%)",
+        "on_bg": "#FFFFFF",
+        "on_bg_muted": "#D8E6DA",
+        "roles": {
+          "link": "#A7F3D0",
+          "error": "#FECACA",
+          "success": "#86EFAC",
+          "badge_bg": "rgba(255,255,255,0.15)",
+          "badge_text": "#FFFFFF"
+        }
+      },
+      {
+        "name": "inverse",
+        "kind": "solid",
+        "bg": "#132315",
+        "on_bg": "#F4F8F4",
+        "on_bg_muted": "#A2B6A5",
+        "roles": {
+          "link": "#4ADE80",
+          "error": "#F87171",
+          "success": "#34D399",
+          "border": "#28422B"
+        }
+      },
+      {
+        "name": "badge_success",
+        "kind": "solid",
+        "bg": "#DCFCE7",
+        "on_bg": "#14532D",
+        "on_bg_muted": "#166534"
+      },
+      {
+        "name": "badge_warning",
+        "kind": "solid",
+        "bg": "#FEF3C7",
+        "on_bg": "#78350F",
+        "on_bg_muted": "#92400E"
+      },
+      {
+        "name": "badge_info",
+        "kind": "solid",
+        "bg": "#E0F2FE",
+        "on_bg": "#0C4A6E",
+        "on_bg_muted": "#075985"
+      },
+      {
+        "name": "badge_demo",
+        "kind": "solid",
+        "bg": "#F3E8FF",
+        "on_bg": "#581C87",
+        "on_bg_muted": "#6B21A8"
+      },
+      {
+        "name": "badge_danger",
+        "kind": "solid",
+        "bg": "#FEE2E2",
+        "on_bg": "#7F1D1D",
+        "on_bg_muted": "#991B1B"
+      }
+    ]
+  },
+  "typography": {
+    "font_family_heading": "Plus Jakarta Sans Variable, Noto Sans Devanagari, sans-serif",
+    "font_family_body": "DM Sans Variable, Noto Sans Devanagari, sans-serif",
+    "font_family_mono": "JetBrains Mono Variable, monospace",
+    "scale_px": {
+      "display": 56,
+      "h1": 42,
+      "h2": 32,
+      "h3": 22,
+      "body": 16,
+      "caption": 14
+    },
+    "letter_spacing": {
+      "headings": "tracking-tight",
+      "labels": "tracking-wider uppercase text-xs font-semibold",
+      "body": "tracking-normal",
+      "mono": "tracking-normal"
+    }
+  },
+  "entry_surfaces": {
+    "/": "split hero — agri brand positioning + Marathi/English quick switch left, seeded harvest live board and quick role launcher right",
+    "/dashboard": "density grid — role-switcher bar top, primary analytics KPI widgets, tabbed operation modules (harvests, collective supply, matchmaker, storage) with dense data cards",
+    "/harvests": "dense catalog — advance declaration quick-entry form with filters, interactive table/cards with quality grade badges and APMC benchmark tags",
+    "/collective-supply": "collective pool tracker — goal progress ring/bars, committed vs interested dual meter, joined farmer roster and trader direct bid module",
+    "/cold-storage": "geo-facility cards with 4-stage capacity meter (Total, Occupied, Reserved, Available), dynamic booking modal and Sell vs Store ROI calculator",
+    "/matches": "bipartite match ranking with match score breakdown (distance, quality, price tolerance), counter-offer timeline negotiation drawer",
+    "/assistant": "smart agricultural copilot card with voice-ready prompts in Marathi & English, weather-harvest advisory and market price forecasting"
+  },
+  "grids": {
+    "dashboard_bento": "grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-5",
+    "kpi_bar": "grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 gap-4",
+    "card_grid": "grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6",
+    "split_detail": "grid grid-cols-1 lg:grid-cols-12 gap-8 items-start"
+  },
+  "layouts": {
+    "container_max": "max-w-7xl mx-auto px-4 sm:px-6 lg:px-8",
+    "navbar_height": "h-16",
+    "sticky_header": "sticky top-0 z-40 bg-white/90 backdrop-blur-md border-b border-[#E2EBE1]"
+  },
+  "visual_enhancers": {
+    "texture": "subtle agri soil micro-pattern overlay (2% opacity) on headers",
+    "borders": "1px solid #E2EBE1 with rounded-xl cards and subtle ring focus",
+    "shadows": "shadow-[0_1px_3px_rgba(20,40,25,0.06),0_8px_20px_rgba(20,40,25,0.03)]",
+    "pill_tags": "rounded-full px-2.5 py-0.5 text-xs font-semibold inline-flex items-center gap-1.5"
+  },
+  "motion": {
+    "transitions": "transition-colors duration-150 ease-out, transform 150ms ease-out, opacity 150ms ease-out",
+    "hover_lift": "hover:-translate-y-0.5 hover:shadow-md transition-all duration-200",
+    "counter_offer_drawer": "slide-in from right with cubic-bezier(0.16, 1, 0.3, 1)",
+    "prefers_reduced_motion": "respect prefers-reduced-motion: disable all transform lifts and looping pulses"
+  },
+  "accessibility": {
+    "apca_contrast": "All normal text exceeds 4.5:1 ratio (dark forest green #1C2D1F on #F8FAF6 is 14.8:1; #1E6B38 on #FFFFFF is 6.2:1)",
+    "data_testids": "Every interactive button, input, tab, badge, and card MUST contain data-testid in kebab-case",
+    "language_support": "Full bilingual English + Marathi (मराठी) support with instant toggle, persisting preference in localStorage",
+    "touch_targets": "Minimum 44px by 44px clickable areas for all mobile controls and buttons",
+    "currency_number_formats": "Indian standard formatting (₹ symbol, Lakhs/Cr format: e.g. ₹1,45,000 / Quintal; Quintal/MT units for harvests)"
+  },
+  "image_urls": {
+    "hero_banner": {
+      "url": "https://images.unsplash.com/photo-1620901433789-1d2f85a93653?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA1ODh8MHwxfHNlYXJjaHwxfHxpbmRpYW4lMjBmYXJtZXIlMjBhZ3JpY3VsdHVyZXxlbnwwfHx8fDE3OTY1NDg3MDF8MA&ixlib=rb-4.1.0&q=85",
+      "description": "Maharashtra agricultural field landscape and traditional farming under dramatic sky",
+      "usage": "Landing hero background scrim and platform context banner"
+    },
+    "farmer_harvest_action": {
+      "url": "https://images.unsplash.com/photo-1530507629858-e4977d30e9e0?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA1ODh8MHwxfHNlYXJjaHwyfHxpbmRpYW4lMjBmYXJtZXIlMjBhZ3JpY3VsdHVyZXxlbnwwfHx8fDE3OTY1NDg3MDF8MA&ixlib=rb-4.1.0&q=85",
+      "description": "Indian farmer harvesting paddy and fresh produce",
+      "usage": "Farmer module illustration & harvest declaration banner"
+    },
+    "crops_vegetables": {
+      "url": "https://images.unsplash.com/photo-1578038224698-9560768ea663?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjY2NzF8MHwxfHNlYXJjaHw0fHxoYXJ2ZXN0JTIwb25pb24lMjB0b21hdG8lMjBjcm9wc3xlbnwwfHx8fDE3OTY1NDg3MDF8MA&ixlib=rb-4.1.0&q=85",
+      "description": "Fresh harvest tomatoes and Nashik red onions produce",
+      "usage": "Market listing card thumbnails and price comparison widgets"
+    },
+    "cold_storage_facility": {
+      "url": "https://images.unsplash.com/photo-1671656202170-d382ace43d3c?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA2ODl8MHwxfHNlYXJjaHwxfHxjb2xkJTIwc3RvcmFnZSUyMHdhcmVob3VzZXxlbnwwfHx8fDE3OTY1NDg3MDF8MA&ixlib=rb-4.1.0&q=85",
+      "description": "Modern temperature-controlled warehouse bay and facility",
+      "usage": "Cold storage discovery cards, bay management and warehouse locator"
+    }
+  },
+  "component_structure": {
+    "core_nav": "Navbar with role picker (Farmer / Trader / Storage Manager / Admin), language switch (English / मराठी), Notification Bell with live count, and Quick Action buttons",
+    "market_price_strip": "APMC Mandi Live Price Ticker (Lasalgaon Onion, Pune Tomato, Nashik Grapes, Nagpur Orange, Kolhapur Jaggery) with 'Admin-entered' / 'Live APMC' verification tags and timestamp",
+    "role_dashboards": {
+      "farmer": "Harvest declarations, match invitations, collective pool invites, cold storage bookings, Sell vs Store ROI calculator",
+      "trader": "Buyer requirements poster, instant AI matches with score breakdown, offer negotiation timeline, collective supply orders",
+      "storage_manager": "Facility capacity split (Total, Occupied, Reserved, Available), pending booking approvals queue, temperature/humidity alerts",
+      "admin": "Platform telemetry, APMC mandi rates updater, user verification KYC approval, demo data reset/seeder"
+    },
+    "interactive_tools": {
+      "sell_vs_store_calculator": "Input harvest yield, current spot price, projected 30/60-day price, storage cost/quintal/month, and estimated spoilage rate -> Outputs Net Profit Comparison and Recommendation",
+      "collective_supply_progress": "Dual progress visualizer (Solid green: Committed MT / Striped amber: Interested MT) against Target Requirement MT with farmer contributor list",
+      "negotiation_timeline": "Threaded counter-offer dialog with price/quintal, quantity, delivery terms, expiry countdown, and instant Accept/Counter/Decline actions"
+    }
+  },
+  "instructions_to_main_agent": [
+    "Use Tailwind v4 theme variables configured in frontend/src/index.css with @import '@fontsource-variable/plus-jakarta-sans' and '@fontsource-variable/dm-sans'.",
+    "Ensure both Marathi (मराठी) and English translations are rich and accurate across all labels, buttons, validation alerts, and calculation formulas.",
+    "Format currency in Indian Rupee format (₹, e.g. ₹2,400 / Quintal, ₹1.5 Lakh) and dates in standard Indian/ISO display (DD MMM YYYY).",
+    "Every interactive element (buttons, inputs, select triggers, tab buttons, notification icons, filters) MUST contain data-testid attribute in kebab-case.",
+    "Implement real seed data covering Maharashtra regions: Nashik (Onions/Grapes), Pune (Tomatoes/Pomegranate), Nagpur (Oranges/Cotton), Kolhapur (Sugarcane/Jaggery), Solapur (Pomegranate/Pulses), Ahmednagar (Soybean/Maize).",
+    "Ensure transparent backgrounds are NEVER used for dropdown menus, popovers, dialogs or sticky navigation headers (use solid white or crisp backdrop-blur bg-white/95).",
+    "Make sure storage capacity visually reflects occupied, reserved, and available with dedicated progress segments.",
+    "Include pre-configured mock switch for the 4 roles (Farmer, Trader/Buyer, Cold Storage Manager, Admin) for instant 1-click preview and testing."
+  ]
+}
