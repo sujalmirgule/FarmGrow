@@ -9,11 +9,12 @@ import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { CropSelect, DemoBadge, DistrictSelect, EmptyState, Field, NativeSelect, PageHeader, StatusBadge } from "@/components/common";
 import { MatchList } from "@/components/MatchList";
+import { MediaGallery } from "@/components/MediaGallery";
 import { apiGet, apiPatch, apiPost } from "@/lib/api";
 import { fmtDate, inr, qtl, todayIso } from "@/lib/format";
 import { useAction } from "@/hooks/useAction";
 import { useMe, useReference } from "@/hooks/useData";
-import type { CropReference, Declaration, Listing, Match } from "@/types/api";
+import type { CropReference, Declaration, Listing, Match, MaturityEstimate } from "@/types/api";
 
 export function Guidance({ cropId }: { cropId: number | null }) {
   const { t } = useTranslation();
@@ -40,6 +41,7 @@ function DeclarationDialog({ open, onOpenChange }: { open: boolean; onOpenChange
   const me = useMe().data;
   const [f, setF] = useState({ crop_id: "", variety: "", sowing_date: "", area_acres: "", expected_qty_kg: "", expected_from: "", expected_to: "", expected_grade: "", district_id: String(me?.district_id ?? "") });
   const [visible, setVisible] = useState(true);
+  const maturity = useQuery({ queryKey: ["maturity", f.crop_id, f.variety, f.sowing_date], queryFn: () => apiGet<MaturityEstimate>(`/harvest/maturity-estimate?crop_id=${f.crop_id}&sowing_date=${f.sowing_date}${f.variety ? `&variety=${encodeURIComponent(f.variety)}` : ""}`), enabled: !!f.crop_id && !!f.sowing_date });
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setF({ ...f, [k]: e.target.value });
   const save = useAction((b: object) => apiPost<Declaration>("/declarations", b), t("harvest.newDecl"), () => onOpenChange(false));
   return (
@@ -65,6 +67,7 @@ function DeclarationDialog({ open, onOpenChange }: { open: boolean; onOpenChange
           <Field label={t("common.district")}><DistrictSelect value={f.district_id} onChange={(v) => setF({ ...f, district_id: v })} testid="decl-district-select" /></Field>
           <label className="flex items-center gap-2 self-end pb-2 text-sm"><Checkbox checked={visible} onCheckedChange={(v) => setVisible(!!v)} data-testid="decl-visible-checkbox" />{t("harvest.visible")}</label>
           <div className="sm:col-span-2"><Guidance cropId={f.crop_id ? Number(f.crop_id) : null} /><p className="mt-2 text-xs text-muted-foreground">{t("harvest.yourDates")}</p></div>
+          {maturity.data && <div className="rounded-lg border border-[#B8CEBD] bg-[#ECFDF5] p-3 text-sm sm:col-span-2" data-testid="maturity-estimate-panel"><div className="font-semibold">{maturity.data.available && maturity.data.estimated_from && maturity.data.estimated_to ? `Planning window: ${fmtDate(maturity.data.estimated_from)} – ${fmtDate(maturity.data.estimated_to)}` : "Maturity estimate unavailable"}</div><p className="mt-1 text-xs text-muted-foreground">{maturity.data.explanation}</p>{maturity.data.source_name && <p className="mt-1 text-xs text-muted-foreground">Source: {maturity.data.source_name}{maturity.data.last_reviewed_at ? ` · reviewed ${fmtDate(maturity.data.last_reviewed_at)}` : ""}</p>}</div>}
         </form>
         <DialogFooter><Button type="submit" form="decl-form" disabled={save.isPending || !f.crop_id || !f.district_id} data-testid="decl-submit-button">{t("common.save")}</Button></DialogFooter>
       </DialogContent>
@@ -139,7 +142,8 @@ export default function Harvests() {
           <p className="text-sm text-muted-foreground">{t("harvest.declSub")}</p>
           {decls.data?.length === 0 && <EmptyState testid="declarations-empty" />}
           {decls.data?.map((d) => (
-            <div key={d.id} className="flex flex-col gap-3 rounded-xl border bg-card p-4 sm:flex-row sm:items-center" data-testid={`declaration-${d.id}`}>
+            <div key={d.id} className="rounded-xl border bg-card p-4" data-testid={`declaration-${d.id}`}>
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
               <div className="flex-1">
                 <div className="flex flex-wrap items-center gap-2"><span className="font-heading font-semibold">{ref.crop(d.crop_id)}</span>{d.variety && <span className="text-sm text-muted-foreground">{d.variety}</span>}<StatusBadge status={d.status} /><DemoBadge show={d.is_demo} /></div>
                 <div className="mt-1 text-sm text-muted-foreground">{qtl(d.expected_qty_kg)} · {fmtDate(d.expected_from)} – {fmtDate(d.expected_to)} · {ref.district(d.district_id)}</div>
@@ -149,6 +153,8 @@ export default function Harvests() {
                 <Button size="sm" onClick={() => { setFromDecl(d); setListOpen(true); }} data-testid={`decl-list-${d.id}`}>{t("harvest.listIt")}</Button>
               </div>}
               {d.status === "harvested" && <Button size="sm" onClick={() => { setFromDecl(d); setListOpen(true); }} data-testid={`decl-list-${d.id}`}>{t("harvest.listIt")}</Button>}
+              </div>
+              <MediaGallery images={d.images} entityType="declaration" entityId={d.id} editable label="Harvest confirmation photos" />
             </div>
           ))}
         </TabsContent>
@@ -167,6 +173,7 @@ export default function Harvests() {
                   {l.committed_qty_kg === 0 && <Button size="sm" variant="ghost" onClick={() => withdraw.mutate(l.id)} data-testid={`listing-withdraw-${l.id}`}>{t("harvest.withdraw")}</Button>}
                 </div>}
               </div>
+              <MediaGallery images={l.images} entityType="listing" entityId={l.id} editable label="Produce photos" />
             </div>
           ))}
         </TabsContent>

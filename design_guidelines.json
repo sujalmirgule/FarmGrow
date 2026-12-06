@@ -1,219 +1,307 @@
 {
   "theme": "light",
-  "archetype": "ARCHETYPE 1: ORGANIC & EARTHY (Trust, Growth, Calm) blended with Precision SaaS for Agri-Trade",
+  "app_archetype": "ARCHETYPE 1: ORGANIC & EARTHY + ARCHETYPE 4: SWISS PRECISION (B2B Agri-Commodities & Cold Chain Command Center)",
+  "locale_conventions": {
+    "currency_symbol": "₹",
+    "currency_code": "INR",
+    "number_format": "en-IN (e.g. ₹1,24,500 / 450 Quintals / 25 MT)",
+    "date_format": "DD MMM YYYY (e.g. 14 Apr 2026)",
+    "units": ["Quintal (qtl)", "Metric Ton (MT)", "Kilogram (kg)", "Crates"]
+  },
   "colors": {
-    "accent": "#1E6B38",
+    "primary": "#14532D",
+    "primary_hover": "#166534",
+    "accent": "#D97706",
     "on_accent": "#FFFFFF",
+    "accent_subtle": "#FEF3C7",
     "surfaces": [
       {
         "name": "page",
         "kind": "solid",
-        "bg": "#F8FAF6",
-        "on_bg": "#1C2D1F",
-        "on_bg_muted": "#4B5B4E",
+        "bg": "#F8FAF5",
+        "on_bg": "#111827",
+        "on_bg_muted": "#4B5563",
         "roles": {
-          "link": "#1E6B38",
+          "link": "#15803D",
           "error": "#B91C1C",
           "success": "#15803D",
-          "warning": "#B45309",
-          "info": "#0369A1",
-          "border": "#DCE5DB",
-          "ring": "#1E6B38"
+          "warning": "#B45309"
         }
       },
       {
         "name": "panel",
         "kind": "solid",
         "bg": "#FFFFFF",
-        "on_bg": "#1C2D1F",
-        "on_bg_muted": "#516354",
+        "on_bg": "#111827",
+        "on_bg_muted": "#4B5563",
         "roles": {
-          "link": "#1E6B38",
-          "error": "#B91C1C",
-          "success": "#15803D",
-          "warning": "#B45309",
-          "border": "#E2EBE1"
+          "border": "#E5E7EB",
+          "hover_bg": "#F0FDF4"
         }
       },
       {
-        "name": "panel_secondary",
+        "name": "sidebar",
         "kind": "solid",
-        "bg": "#F0F5EE",
-        "on_bg": "#142416",
-        "on_bg_muted": "#495C4C",
+        "bg": "#0D2E1C",
+        "on_bg": "#ECFDF5",
+        "on_bg_muted": "#A7F3D0",
         "roles": {
-          "border": "#D5E3D3",
-          "highlight": "#1E6B38"
-        }
-      },
-      {
-        "name": "hero",
-        "kind": "image",
-        "contrast_against": "#0D1E10",
-        "guarantee": "scrim: linear-gradient(135deg, rgba(13,30,16,0.92) 0%, rgba(20,48,25,0.85) 60%, rgba(28,68,36,0.78) 100%)",
-        "on_bg": "#FFFFFF",
-        "on_bg_muted": "#D8E6DA",
-        "roles": {
-          "link": "#A7F3D0",
-          "error": "#FECACA",
-          "success": "#86EFAC",
-          "badge_bg": "rgba(255,255,255,0.15)",
+          "active_bg": "#166534",
+          "active_text": "#FFFFFF",
+          "badge_bg": "#D97706",
           "badge_text": "#FFFFFF"
         }
       },
       {
-        "name": "inverse",
+        "name": "metric_card",
         "kind": "solid",
-        "bg": "#132315",
-        "on_bg": "#F4F8F4",
-        "on_bg_muted": "#A2B6A5",
+        "bg": "#FFFFFF",
+        "on_bg": "#0F172A",
+        "on_bg_muted": "#475569",
         "roles": {
-          "link": "#4ADE80",
-          "error": "#F87171",
-          "success": "#34D399",
-          "border": "#28422B"
+          "delta_pos": "#166534",
+          "delta_neg": "#B91C1C",
+          "indicator_bg": "#ECFDF5"
         }
       },
       {
-        "name": "badge_success",
+        "name": "cold_storage_badge",
         "kind": "solid",
-        "bg": "#DCFCE7",
-        "on_bg": "#14532D",
-        "on_bg_muted": "#166534"
+        "bg": "#EFF6FF",
+        "on_bg": "#1E40AF",
+        "on_bg_muted": "#3B82F6"
       },
       {
-        "name": "badge_warning",
+        "name": "harvest_badge",
         "kind": "solid",
-        "bg": "#FEF3C7",
-        "on_bg": "#78350F",
-        "on_bg_muted": "#92400E"
+        "bg": "#ECFDF5",
+        "on_bg": "#065F46",
+        "on_bg_muted": "#059669"
       },
       {
-        "name": "badge_info",
+        "name": "offer_negotiation_badge",
         "kind": "solid",
-        "bg": "#E0F2FE",
-        "on_bg": "#0C4A6E",
-        "on_bg_muted": "#075985"
+        "bg": "#FFFBEB",
+        "on_bg": "#92400E",
+        "on_bg_muted": "#D97706"
       },
       {
-        "name": "badge_demo",
-        "kind": "solid",
-        "bg": "#F3E8FF",
-        "on_bg": "#581C87",
-        "on_bg_muted": "#6B21A8"
-      },
-      {
-        "name": "badge_danger",
-        "kind": "solid",
-        "bg": "#FEE2E2",
-        "on_bg": "#7F1D1D",
-        "on_bg_muted": "#991B1B"
+        "name": "hero_banner",
+        "kind": "image",
+        "contrast_against": "#0D2E1C",
+        "guarantee": "scrim: linear-gradient(to right, rgba(13,46,28,0.92) 0%, rgba(13,46,28,0.75) 60%, rgba(13,46,28,0.4) 100%)",
+        "on_bg": "#FFFFFF",
+        "on_bg_muted": "#D1FAE5",
+        "roles": {
+          "tag": "#FDE68A"
+        }
       }
     ]
   },
   "typography": {
-    "font_family_heading": "Plus Jakarta Sans Variable, Noto Sans Devanagari, sans-serif",
-    "font_family_body": "DM Sans Variable, Noto Sans Devanagari, sans-serif",
-    "font_family_mono": "JetBrains Mono Variable, monospace",
+    "font_heading": "'Manrope Variable', sans-serif",
+    "font_sans": "'IBM Plex Sans', sans-serif",
+    "font_mono": "'IBM Plex Mono', monospace",
+    "import_statement": "@import '@fontsource-variable/manrope';\n@import '@fontsource/ibm-plex-sans';\n@import '@fontsource/ibm-plex-mono';",
     "scale_px": {
-      "display": 56,
-      "h1": 42,
-      "h2": 32,
+      "display": 48,
+      "h1": 36,
+      "h2": 28,
       "h3": 22,
+      "h4": 18,
       "body": 16,
-      "caption": 14
+      "caption": 14,
+      "micro": 12
     },
-    "letter_spacing": {
-      "headings": "tracking-tight",
-      "labels": "tracking-wider uppercase text-xs font-semibold",
-      "body": "tracking-normal",
-      "mono": "tracking-normal"
-    }
+    "rules": [
+      "Headings (h1-h3) must use font-heading with tracking-tight and font-bold (700/800)",
+      "Financial figures, weights (Quintals/MT), Mandi rates and IoT telemetry numbers should use font-mono for tabular accuracy",
+      "Overlines/Kickers must be uppercase, text-xs/text-sm with tracking-wider (0.1em)",
+      "Never center dashboard data tables or forms; maintain left alignment with numeric right-alignment"
+    ]
   },
   "entry_surfaces": {
-    "/": "split hero — agri brand positioning + Marathi/English quick switch left, seeded harvest live board and quick role launcher right",
-    "/dashboard": "density grid — role-switcher bar top, primary analytics KPI widgets, tabbed operation modules (harvests, collective supply, matchmaker, storage) with dense data cards",
-    "/harvests": "dense catalog — advance declaration quick-entry form with filters, interactive table/cards with quality grade badges and APMC benchmark tags",
-    "/collective-supply": "collective pool tracker — goal progress ring/bars, committed vs interested dual meter, joined farmer roster and trader direct bid module",
-    "/cold-storage": "geo-facility cards with 4-stage capacity meter (Total, Occupied, Reserved, Available), dynamic booking modal and Sell vs Store ROI calculator",
-    "/matches": "bipartite match ranking with match score breakdown (distance, quality, price tolerance), counter-offer timeline negotiation drawer",
-    "/assistant": "smart agricultural copilot card with voice-ready prompts in Marathi & English, weather-harvest advisory and market price forecasting"
+    "/": "split hero — brand value proposition left, live market pulse & role portal selector right",
+    "/login": "branded split login — agricultural market positioning left with live commodity ticker, auth form right",
+    "/register": "branded role-selection onboarding — farmer, trader, cold storage manager persona cards left, step-by-step registration right",
+    "/dashboard": "role-scoped executive command center — top contextual breadcrumb header, key telemetry metric grid, actionable task queue and data tables",
+    "/harvests": "farmer harvest lifecycle management — crop plan cards with multi-photo Cloudinary previews, harvest confirmation modals and buyer matching",
+    "/requirements": "trader procurement portal — active buyer demand slips, matching verified harvests with lot photos, negotiation slips",
+    "/storage": "cold storage facility & inventory control — visual chamber capacity map, live temperature/humidity telemetry, booking workflow"
   },
-  "grids": {
-    "dashboard_bento": "grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-5",
-    "kpi_bar": "grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 gap-4",
-    "card_grid": "grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6",
-    "split_detail": "grid grid-cols-1 lg:grid-cols-12 gap-8 items-start"
+  "role_architecture": {
+    "farmer": {
+      "role_name": "Farmer (Kisan / Producer)",
+      "theme_accent": "#15803D",
+      "badge": "Certified Producer",
+      "navigation": [
+        {"name": "Dashboard", "path": "/dashboard", "icon": "LayoutDashboard", "data_testid": "nav-farmer-dashboard"},
+        {"name": "My Harvest", "path": "/harvests", "icon": "Sprout", "data_testid": "nav-farmer-harvests"},
+        {"name": "Find Buyers", "path": "/requirements", "icon": "Users", "data_testid": "nav-farmer-buyers"},
+        {"name": "Collective Supply", "path": "/supply", "icon": "Boxes", "data_testid": "nav-farmer-supply"},
+        {"name": "Offers & Orders", "path": "/offers", "icon": "Handshake", "data_testid": "nav-farmer-offers"},
+        {"name": "Cold Storage", "path": "/storage", "icon": "Snowflake", "data_testid": "nav-farmer-storage"},
+        {"name": "Sell vs Store", "path": "/pools", "icon": "TrendingUp", "data_testid": "nav-farmer-sell-vs-store"},
+        {"name": "Profile & Settings", "path": "/misc", "icon": "Settings", "data_testid": "nav-farmer-settings"}
+      ],
+      "key_real_data_modules": [
+        "Active harvest plans (Crop, variety, sowing date, expected harvest date)",
+        "Upcoming harvest dates timeline with urgent action tags",
+        "Confirmed harvest quantity (Quintals) & Quality Grading (A/B/C/Export)",
+        "Real buyer matches from actual database requirements",
+        "Pending counter-offers & trade commitments with real price slips",
+        "Active cold storage locker records with chamber temps",
+        "Produce image gallery powered by Cloudinary with multi-image upload & preview"
+      ]
+    },
+    "trader": {
+      "role_name": "Trader (Aggregator / Commission Agent / Buyer)",
+      "theme_accent": "#D97706",
+      "badge": "Verified Mandi Trader",
+      "navigation": [
+        {"name": "Dashboard", "path": "/dashboard", "icon": "LayoutDashboard", "data_testid": "nav-trader-dashboard"},
+        {"name": "Buyer Requirements", "path": "/requirements", "icon": "ClipboardList", "data_testid": "nav-trader-requirements"},
+        {"name": "Find Harvest", "path": "/harvests", "icon": "Search", "data_testid": "nav-trader-find-harvest"},
+        {"name": "Collective Supply", "path": "/supply", "icon": "Network", "data_testid": "nav-trader-supply"},
+        {"name": "Offers & Negotiations", "path": "/offers", "icon": "Scale", "data_testid": "nav-trader-offers"},
+        {"name": "Orders & Deliveries", "path": "/pools", "icon": "Truck", "data_testid": "nav-trader-orders"},
+        {"name": "Connections", "path": "/manager", "icon": "Contact2", "data_testid": "nav-trader-connections"},
+        {"name": "Profile & Settings", "path": "/misc", "icon": "Settings", "data_testid": "nav-trader-settings"}
+      ],
+      "key_real_data_modules": [
+        "Active Buyer requirements with target buy price, grade and delivery date",
+        "Matched farmer harvests with direct photo previews (Cloudinary URLs)",
+        "Available bulk quantities, mandi location distance & lot quality test certificate",
+        "Negotiation deal-slip builder with counter-offer audit trail",
+        "Dispatch tracking & gate-pass QR/code generation"
+      ]
+    },
+    "cold_storage_manager": {
+      "role_name": "Cold Storage Manager (Warehouse Operator)",
+      "theme_accent": "#0284C7",
+      "badge": "Accredited Facility #WD-842",
+      "navigation": [
+        {"name": "Dashboard", "path": "/dashboard", "icon": "LayoutDashboard", "data_testid": "nav-manager-dashboard"},
+        {"name": "My Facility", "path": "/manager", "icon": "Warehouse", "data_testid": "nav-manager-facility"},
+        {"name": "Capacity & Availability", "path": "/storage", "icon": "Gauge", "data_testid": "nav-manager-capacity"},
+        {"name": "Pricing & Storage Rules", "path": "/extras", "icon": "Receipt", "data_testid": "nav-manager-pricing"},
+        {"name": "Booking Requests", "path": "/offers", "icon": "Inbox", "data_testid": "nav-manager-bookings"},
+        {"name": "Active Storage", "path": "/pools", "icon": "PackageCheck", "data_testid": "nav-manager-active-storage"},
+        {"name": "Storage Alerts", "path": "/supply", "icon": "AlertTriangle", "data_testid": "nav-manager-alerts"},
+        {"name": "Profile & Settings", "path": "/misc", "icon": "Settings", "data_testid": "nav-manager-settings"}
+      ],
+      "key_real_data_modules": [
+        "Chamber Occupancy 2D visual matrix (e.g. Chamber A-1: 82% Potato, Chamber B-2: 45% Apples)",
+        "IoT Telemetry status (Temp: 2.4°C, RH: 88%, Ethylene: 1.2ppm)",
+        "Farmer Inbound Booking approvals with vehicle number & lot weight slip",
+        "Storage billing rate calculation (₹/Bag/Month or ₹/Quintal/Day)",
+        "Facility photograph uploads via Cloudinary (exterior, cooling bay, loading dock)"
+      ]
+    }
   },
-  "layouts": {
-    "container_max": "max-w-7xl mx-auto px-4 sm:px-6 lg:px-8",
-    "navbar_height": "h-16",
-    "sticky_header": "sticky top-0 z-40 bg-white/90 backdrop-blur-md border-b border-[#E2EBE1]"
-  },
-  "visual_enhancers": {
-    "texture": "subtle agri soil micro-pattern overlay (2% opacity) on headers",
-    "borders": "1px solid #E2EBE1 with rounded-xl cards and subtle ring focus",
-    "shadows": "shadow-[0_1px_3px_rgba(20,40,25,0.06),0_8px_20px_rgba(20,40,25,0.03)]",
-    "pill_tags": "rounded-full px-2.5 py-0.5 text-xs font-semibold inline-flex items-center gap-1.5"
-  },
-  "motion": {
-    "transitions": "transition-colors duration-150 ease-out, transform 150ms ease-out, opacity 150ms ease-out",
-    "hover_lift": "hover:-translate-y-0.5 hover:shadow-md transition-all duration-200",
-    "counter_offer_drawer": "slide-in from right with cubic-bezier(0.16, 1, 0.3, 1)",
-    "prefers_reduced_motion": "respect prefers-reduced-motion: disable all transform lifts and looping pulses"
-  },
-  "accessibility": {
-    "apca_contrast": "All normal text exceeds 4.5:1 ratio (dark forest green #1C2D1F on #F8FAF6 is 14.8:1; #1E6B38 on #FFFFFF is 6.2:1)",
-    "data_testids": "Every interactive button, input, tab, badge, and card MUST contain data-testid in kebab-case",
-    "language_support": "Full bilingual English + Marathi (मराठी) support with instant toggle, persisting preference in localStorage",
-    "touch_targets": "Minimum 44px by 44px clickable areas for all mobile controls and buttons",
-    "currency_number_formats": "Indian standard formatting (₹ symbol, Lakhs/Cr format: e.g. ₹1,45,000 / Quintal; Quintal/MT units for harvests)"
+  "shared_components_architecture": {
+    "layout": {
+      "sidebar": "Fixed responsive sidebar with role badge, role switcher preview, collapsible mobile drawer, active indicator with emerald border-l-4",
+      "header": "Clean white bar with real-time role switch dropdown, breadcrumb path, live Mandi rate ticker, notification bell popover with unread count, user profile avatar menu",
+      "mobile_nav": "Sticky bottom action ribbon for mobile viewports with quick Harvest/Offer/Storage shortcuts"
+    },
+    "cloudinary_media_system": {
+      "component": "@/components/CloudinaryImageUploader.tsx",
+      "features": [
+        "Drag-and-drop produce and facility image dropzone",
+        "Frontend thumbnail preview with file size and format validation (JPG/PNG/WEBP < 5MB)",
+        "Backend-only secure Cloudinary signed upload or backend proxy route (no API secret in frontend)",
+        "Image gallery grid with lightbox modal, photo replacement and delete confirmation",
+        "Lot condition tags (e.g. 'Grade A Potato Lot', 'Moisture Test 11%', 'Chamber Bay 3')"
+      ]
+    },
+    "tables_and_cards": {
+      "data_table": "Shadcn Table with sortable column headers, pagination, search input, status badge pills, data-testid attributes on every row",
+      "empty_states": "Tactile illustrative empty state with distinct icon, helpful copy, and clear primary CTA (e.g. 'No active harvest plans yet. Create your first crop plan to match buyers.')",
+      "loading_skeletons": "Tailwind animate-pulse skeleton cards and table rows matching the exact layout to prevent layout shift"
+    },
+    "sell_vs_store_calculator": {
+      "description": "Interactive economic intelligence tool comparing immediate Mandi sale value vs 90-day cold storage with anticipated price surge minus storage rent and transit loss"
+    }
   },
   "image_urls": {
-    "hero_banner": {
-      "url": "https://images.unsplash.com/photo-1620901433789-1d2f85a93653?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA1ODh8MHwxfHNlYXJjaHwxfHxpbmRpYW4lMjBmYXJtZXIlMjBhZ3JpY3VsdHVyZXxlbnwwfHx8fDE3OTY1NDg3MDF8MA&ixlib=rb-4.1.0&q=85",
-      "description": "Maharashtra agricultural field landscape and traditional farming under dramatic sky",
-      "usage": "Landing hero background scrim and platform context banner"
-    },
-    "farmer_harvest_action": {
-      "url": "https://images.unsplash.com/photo-1530507629858-e4977d30e9e0?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA1ODh8MHwxfHNlYXJjaHwyfHxpbmRpYW4lMjBmYXJtZXIlMjBhZ3JpY3VsdHVyZXxlbnwwfHx8fDE3OTY1NDg3MDF8MA&ixlib=rb-4.1.0&q=85",
-      "description": "Indian farmer harvesting paddy and fresh produce",
-      "usage": "Farmer module illustration & harvest declaration banner"
-    },
-    "crops_vegetables": {
-      "url": "https://images.unsplash.com/photo-1578038224698-9560768ea663?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjY2NzF8MHwxfHNlYXJjaHw0fHxoYXJ2ZXN0JTIwb25pb24lMjB0b21hdG8lMjBjcm9wc3xlbnwwfHx8fDE3OTY1NDg3MDF8MA&ixlib=rb-4.1.0&q=85",
-      "description": "Fresh harvest tomatoes and Nashik red onions produce",
-      "usage": "Market listing card thumbnails and price comparison widgets"
-    },
-    "cold_storage_facility": {
-      "url": "https://images.unsplash.com/photo-1671656202170-d382ace43d3c?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA2ODl8MHwxfHNlYXJjaHwxfHxjb2xkJTIwc3RvcmFnZSUyMHdhcmVob3VzZXxlbnwwfHx8fDE3OTY1NDg3MDF8MA&ixlib=rb-4.1.0&q=85",
-      "description": "Modern temperature-controlled warehouse bay and facility",
-      "usage": "Cold storage discovery cards, bay management and warehouse locator"
-    }
+    "produce_crops": [
+      {
+        "url": "https://images.unsplash.com/photo-1760329894129-1d398f3b6866?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NTY2OTF8MHwxfHNlYXJjaHwxfHxmcmVzaCUyMGhhcnZlc3QlMjB2ZWdldGFibGVzJTIwb3JnYW5pYyUyMGZhcm0lMjBwcm9kdWNlfGVufDB8fHx8MTc5NjU2ODMwNHww&ixlib=rb-4.1.0&q=85",
+        "description": "Fresh harvested organic tomatoes, bell peppers and seasonal produce in farm crate",
+        "category": "farmer_harvest_gallery"
+      },
+      {
+        "url": "https://images.unsplash.com/photo-1657288089316-c0350003ca49?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NTY2OTF8MHwxfHNlYXJjaHwzfHxmcmVzaCUyMGhhcnZlc3QlMjB2ZWdldGFibGVzJTIwb3JnYW5pYyUyMGZhcm0lMjBwcm9kdWNlfGVufDB8fHx8MTc5NjU2ODMwNHww&ixlib=rb-4.1.0&q=85",
+        "description": "Farmer sorting freshly picked vegetables at mandi collection center",
+        "category": "farmer_produce_inspection"
+      },
+      {
+        "url": "https://images.unsplash.com/photo-1657288649124-b80bdee3c17e?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NTY2OTF8MHwxfHNlYXJjaHwyfHxmcmVzaCUyMGhhcnZlc3QlMjB2ZWdldGFibGVzJTIwb3JnYW5pYyUyMGZhcm0lMjBwcm9kdWNlfGVufDB8fHx8MTc5NjU2ODMwNHww&ixlib=rb-4.1.0&q=85",
+        "description": "Rural farm truck loaded with freshly harvested organic farm produce ready for dispatch",
+        "category": "logistics_and_dispatch"
+      },
+      {
+        "url": "https://images.unsplash.com/photo-1507844090982-e6e9452ea68d?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NTY2OTF8MHwxfHNlYXJjaHw0fHxmcmVzaCUyMGhhcnZlc3QlMjB2ZWdldGFibGVzJTIwb3JnYW5pYyUyMGZhcm0lMjBwcm9kdWNlfGVufDB8fHx8MTc5NjU2ODMwNHww&ixlib=rb-4.1.0&q=85",
+        "description": "Selective focus close up of graded farm harvest batch",
+        "category": "quality_grading"
+      }
+    ],
+    "cold_storage_facilities": [
+      {
+        "url": "https://images.unsplash.com/photo-1587293852726-70cdb56c2866?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NTYxODd8MHwxfHNlYXJjaHwxfHxjb2xkJTIwc3RvcmFnZSUyMHdhcmVob3VzZSUyMGxvZ2lzdGljcyUyMGFncmljdWx0dXJlfGVufDB8fHx8MTc5NjU2ODMwNHww&ixlib=rb-4.1.0&q=85",
+        "description": "Multi-tier cold storage warehouse racking system with temperature-controlled pallets",
+        "category": "cold_storage_chambers"
+      },
+      {
+        "url": "https://images.unsplash.com/photo-1553413077-190dd305871c?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NTYxODd8MHwxfHNlYXJjaHwyfHxjb2xkJTIwc3RvcmFnZSUyMHdhcmVob3VzZSUyMGxvZ2lzdGljcyUyMGFncmljdWx0dXJlfGVufDB8fHx8MTc5NjU2ODMwNHww&ixlib=rb-4.1.0&q=85",
+        "description": "Modern cold storage central logistics corridor with automated lighting and climate zones",
+        "category": "facility_overview"
+      },
+      {
+        "url": "https://images.unsplash.com/photo-1672552226380-486fe900b322?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NTYxODd8MHwxfHNlYXJjaHw0fHxjb2xkJTIwc3RvcmFnZSUyMHdhcmVob3VzZSUyMGxvZ2lzdGljcyUyMGFncmljdWx0dXJlfGVufDB8fHx8MTc5NjU2ODMwNHww&ixlib=rb-4.1.0&q=85",
+        "description": "Warehouse inventory management with palletized agricultural produce cartons",
+        "category": "inventory_pallets"
+      }
+    ],
+    "market_and_trading": [
+      {
+        "url": "https://images.unsplash.com/photo-1794689849783-cb8fc60af0a3?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NDQ2NDF8MHwxfHNlYXJjaHwzfHxmYXJtZXIlMjB0cmFkZXIlMjBoYW5kc2hha2UlMjBhZ3JpY3VsdHVyYWwlMjBtYXJrZXR8ZW58MHx8fHwxNzk2NTY4MzA0fDA&ixlib=rb-4.1.0&q=85",
+        "description": "Grain quality sifting and manual sampling at agricultural mandi terminal",
+        "category": "trader_quality_inspection"
+      },
+      {
+        "url": "https://images.unsplash.com/photo-1789921528177-d3add17e0d86?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NDQ2NDF8MHwxfHNlYXJjaHw0fHxmYXJtZXIlMjB0cmFkZXIlMjBoYW5kc2hha2UlMjBhZ3JpY3VsdHVyYWwlMjBtYXJrZXR8ZW58MHx8fHwxNzk2NTY4MzA0fDA&ixlib=rb-4.1.0&q=85",
+        "description": "Agricultural produce market negotiation between growers and Mandi traders",
+        "category": "trade_negotiations"
+      }
+    ]
   },
-  "component_structure": {
-    "core_nav": "Navbar with role picker (Farmer / Trader / Storage Manager / Admin), language switch (English / मराठी), Notification Bell with live count, and Quick Action buttons",
-    "market_price_strip": "APMC Mandi Live Price Ticker (Lasalgaon Onion, Pune Tomato, Nashik Grapes, Nagpur Orange, Kolhapur Jaggery) with 'Admin-entered' / 'Live APMC' verification tags and timestamp",
-    "role_dashboards": {
-      "farmer": "Harvest declarations, match invitations, collective pool invites, cold storage bookings, Sell vs Store ROI calculator",
-      "trader": "Buyer requirements poster, instant AI matches with score breakdown, offer negotiation timeline, collective supply orders",
-      "storage_manager": "Facility capacity split (Total, Occupied, Reserved, Available), pending booking approvals queue, temperature/humidity alerts",
-      "admin": "Platform telemetry, APMC mandi rates updater, user verification KYC approval, demo data reset/seeder"
-    },
-    "interactive_tools": {
-      "sell_vs_store_calculator": "Input harvest yield, current spot price, projected 30/60-day price, storage cost/quintal/month, and estimated spoilage rate -> Outputs Net Profit Comparison and Recommendation",
-      "collective_supply_progress": "Dual progress visualizer (Solid green: Committed MT / Striped amber: Interested MT) against Target Requirement MT with farmer contributor list",
-      "negotiation_timeline": "Threaded counter-offer dialog with price/quintal, quantity, delivery terms, expiry countdown, and instant Accept/Counter/Decline actions"
-    }
+  "motion": {
+    "library": "motion/react",
+    "page_transitions": "opacity 0.2s ease-in-out, transform 0.2s ease-out",
+    "stagger_lists": "staggerChildren: 0.05, delayChildren: 0.1",
+    "card_hover": "transform -translate-y-0.5 shadow-md border-emerald-300 transition-all duration-200",
+    "notification_pulse": "animate-pulse"
+  },
+  "accessibility": {
+    "contrast_standard": "WCAG AA (minimum 4.5:1 for normal text, 3:1 for large display)",
+    "focus_states": "focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2 outline-none",
+    "screen_reader": "aria-label on icon buttons, role='status' on live telemetry updates, aria-expanded on accordion and dropdowns",
+    "data_testids": "MANDATORY data-testid on every interactive button, link, filter tab, role switcher, form input, modal submit and table row"
   },
   "instructions_to_main_agent": [
-    "Use Tailwind v4 theme variables configured in frontend/src/index.css with @import '@fontsource-variable/plus-jakarta-sans' and '@fontsource-variable/dm-sans'.",
-    "Ensure both Marathi (मराठी) and English translations are rich and accurate across all labels, buttons, validation alerts, and calculation formulas.",
-    "Format currency in Indian Rupee format (₹, e.g. ₹2,400 / Quintal, ₹1.5 Lakh) and dates in standard Indian/ISO display (DD MMM YYYY).",
-    "Every interactive element (buttons, inputs, select triggers, tab buttons, notification icons, filters) MUST contain data-testid attribute in kebab-case.",
-    "Implement real seed data covering Maharashtra regions: Nashik (Onions/Grapes), Pune (Tomatoes/Pomegranate), Nagpur (Oranges/Cotton), Kolhapur (Sugarcane/Jaggery), Solapur (Pomegranate/Pulses), Ahmednagar (Soybean/Maize).",
-    "Ensure transparent backgrounds are NEVER used for dropdown menus, popovers, dialogs or sticky navigation headers (use solid white or crisp backdrop-blur bg-white/95).",
-    "Make sure storage capacity visually reflects occupied, reserved, and available with dedicated progress segments.",
-    "Include pre-configured mock switch for the 4 roles (Farmer, Trader/Buyer, Cold Storage Manager, Admin) for instant 1-click preview and testing."
+    "REUSE and ENHANCE existing pages: Dashboard.tsx, Harvests.tsx, Requirements.tsx, Storage.tsx, Offers.tsx, Pools.tsx, Supply.tsx, Manager.tsx, Extras.tsx, Misc.tsx, Landing.tsx, Onboarding.tsx.",
+    "Ensure the visual theme is cohesive: Deep Forest Green (#14532D, #0D2E1C) as primary anchor, Warm Bone (#F8FAF5) for page background, clean white cards (#FFFFFF) with crisp 1px borders (#E5E7EB), and Warm Amber (#D97706) for actionable callouts.",
+    "Implement real role switching in header/nav so testing subagent and real users can seamlessly test Farmer, Trader, and Cold Storage Manager experiences.",
+    "Do NOT use fake decorative hardcoded numbers; link all metric cards to actual database API endpoints or seed records.",
+    "Cloudinary image upload component: ensure backend endpoint /api/upload handles file reception and forwards/mocks Cloudinary secure uploads, storing clean URLs in MongoDB for harvest photos and facility galleries.",
+    "Add explicit data-testid attributes to all key workflows: e.g. data-testid='role-switcher', data-testid='btn-add-harvest', data-testid='btn-create-requirement', data-testid='btn-book-storage', data-testid='input-crop-name', data-testid='btn-submit-offer'."
+  ],
+  "UNIVERSAL GUIDELINES FOR MAIN AGENT": [
+    "Avoid AI slop: do not use generic centered empty layouts or purple tech gradients. Use authentic Indian B2B agricultural terminology (₹, Quintal, MT, Sowing, Mandi, Chamber, Quality Grade A/B/C).",
+    "Layer depth through crisp borders (border-border), subtle shadows (shadow-sm), and high-contrast typographic hierarchy.",
+    "Every button and clickable element must have explicit hover and active states with accessible contrast.",
+    "Use sonner for instant toast feedback upon adding harvest, accepting offers, booking cold storage, and uploading lot photographs."
   ]
 }

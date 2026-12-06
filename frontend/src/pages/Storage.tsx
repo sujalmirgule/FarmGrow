@@ -10,6 +10,7 @@ import { apiGet, apiPost } from "@/lib/api";
 import { addDaysIso, fmtDate, inr, num, tonne, todayIso } from "@/lib/format";
 import { useAction } from "@/hooks/useAction";
 import { useReference } from "@/hooks/useData";
+import { MediaGallery } from "@/components/MediaGallery";
 import type { Booking, Facility, Lot, StorageLife } from "@/types/api";
 
 export function LifeBadge({ life }: { life: StorageLife | null }) {
@@ -89,6 +90,7 @@ export default function Storage() {
                 <p className="text-sm text-muted-foreground">{ref.district(f.district_id)} · {f.address}</p>
                 <p className="mt-1 text-sm">{t("storage.rate")}: <b>{inr(f.rate_per_tonne_month)}</b>{t("unit.perTonneMonth")} · {t("storage.minDuration", { n: f.min_duration_days })}</p>
                 {f.capacity && <div className="mt-3"><CapacityBar cap={f.capacity} testid={`facility-capacity-${f.id}`} /></div>}
+                <MediaGallery images={f.images} entityType="facility" entityId={f.id} label="Facility photos" />
                 <Button className="mt-3" size="sm" onClick={() => setBookFor(f)} data-testid={`facility-book-${f.id}`}>{t("storage.book")}</Button>
               </div>
             ))}

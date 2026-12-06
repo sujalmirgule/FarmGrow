@@ -8,6 +8,7 @@ from lib.authz import current_member, require_role, require_verified_trader
 from lib.db import get_session
 from routers.demo import guard_demo, same_world
 from lib.helpers import ensure_crop, names_for, not_found
+from lib.media import media_map
 from models.orm import (
     BuyerRequirement, CollectivePool, Deal, District, HarvestDeclaration, HarvestListing, PoolContribution, User,
 )
@@ -141,6 +142,8 @@ async def requirement_matches(req_id: str, m: User = Depends(require_role("trade
         HarvestDeclaration.visible_to_buyers.is_(True), HarvestDeclaration.expected_to >= date.today(),
         same_world(HarvestDeclaration.is_demo, m)))).scalars().all()
     names = await names_for(s, {x.farmer_id for x in listings} | {d.farmer_id for d in decls})
+    listing_media = await media_map(s, "listing", [x.id for x in listings])
+    declaration_media = await media_map(s, "declaration", [d.id for d in decls])
     out: list[MatchOut] = []
     for x in listings:
         avail = x.total_qty_kg - x.committed_qty_kg
@@ -151,7 +154,7 @@ async def requirement_matches(req_id: str, m: User = Depends(require_role("trade
         out.append(MatchOut(kind="listing", id=x.id, crop_id=x.crop_id, counterparty_name=names.get(x.farmer_id).full_name if x.farmer_id in names else None,
                             district_id=x.district_id, qty_kg=avail, price_per_qtl=x.asking_price_per_qtl,
                             date_from=x.available_from, date_to=x.available_to, grade=x.grade, variety=x.variety,
-                            score=sc, breakdown=br, is_demo=x.is_demo))
+                            score=sc, breakdown=br, is_demo=x.is_demo, images=listing_media.get(x.id, [])))
     for d in decls:
         if d.expected_qty_kg < minq:
             continue
@@ -160,7 +163,7 @@ async def requirement_matches(req_id: str, m: User = Depends(require_role("trade
         out.append(MatchOut(kind="declaration", id=d.id, crop_id=d.crop_id, counterparty_name=names.get(d.farmer_id).full_name if d.farmer_id in names else None,
                             district_id=d.district_id, qty_kg=d.expected_qty_kg, price_per_qtl=None,
                             date_from=d.expected_from, date_to=d.expected_to, grade=d.expected_grade, variety=d.variety,
-                            score=sc, breakdown=br, is_demo=d.is_demo))
+                            score=sc, breakdown=br, is_demo=d.is_demo, images=declaration_media.get(d.id, [])))
     return sorted([o for o in out if o.score >= 30], key=lambda o: -o.score)[:50]
 
 

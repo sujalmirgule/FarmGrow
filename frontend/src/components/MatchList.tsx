@@ -4,6 +4,7 @@ import { DemoBadge, EmptyState, ToneBadge } from "@/components/common";
 import { fmtDate, inr, qtl } from "@/lib/format";
 import { useReference } from "@/hooks/useData";
 import type { Match } from "@/types/api";
+import { MediaGallery } from "@/components/MediaGallery";
 
 export function MatchList({ matches, loading, action }: { matches?: Match[]; loading?: boolean; action?: (m: Match) => ReactNode }) {
   const { t } = useTranslation();
@@ -26,6 +27,7 @@ export function MatchList({ matches, loading, action }: { matches?: Match[]; loa
               <div className="mt-2 flex flex-wrap gap-1.5">
                 {Object.entries(m.breakdown).map(([k, v]) => <span key={k} className="rounded-full bg-muted px-2 py-0.5 text-[11px]">{t(`req.breakdown.${k}`)} {v}</span>)}
               </div>
+              {m.images.length > 0 && <MediaGallery images={m.images} entityType={m.kind === "declaration" ? "declaration" : "listing"} entityId={m.id} label="Harvest photos" />}
             </div>
             {action?.(m)}
           </div>

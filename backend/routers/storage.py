@@ -9,6 +9,7 @@ from lib.capacity import chamber_capacity, sum_capacity
 from lib.db import get_session
 from routers.demo import guard_demo, same_world
 from lib.helpers import ensure_crop, names_for, not_found, now_utc
+from lib.media import media_for
 from lib.notify import audit, flush_email_queue, notify
 from models.orm import (
     CropReference, District, Inspection, StorageAlert, StorageBooking, StorageChamber, StorageFacility, StorageLot,
@@ -28,6 +29,7 @@ async def facility_out(s: AsyncSession, f: StorageFacility, start: date | None =
     start = start or date.today()
     end = end or start + timedelta(days=WINDOW)
     out = FacilityOut.model_validate(f)
+    out.images = await media_for(s, "facility", f.id)
     chambers = (await s.execute(select(StorageChamber).where(StorageChamber.facility_id == f.id)
                                 .order_by(StorageChamber.name))).scalars().all()
     caps = []

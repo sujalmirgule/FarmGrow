@@ -121,6 +121,9 @@ export default function Dashboard() {
       {role === "trader" && me.trader_verification === "rejected" && (
         <p data-testid="trader-rejected-banner" className="mb-5 rounded-lg border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-900">{t("dash.rejected", { note: me.trader_verification_note ?? "" })}</p>
       )}
+      {role === "trader" && (me.trader_verification === "invalid" || me.trader_verification === "unable_to_verify") && (
+        <p data-testid="trader-gstin-status-banner" className="mb-5 rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">{me.trader_verification_note ?? "GSTIN verification could not be completed. FarmGrow has not marked this GSTIN as verified."}</p>
+      )}
       {role === "admin" ? <AdminDash /> : (
         <div className="grid grid-cols-2 gap-4 lg:grid-cols-3">
           {KEYS[role].map((k) => {

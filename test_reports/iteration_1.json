@@ -1,0 +1,89 @@
+{
+  "summary": "FarmGrow preview recovery verification: backend (greenlet/Postgres fix) + redesigned public landing page acceptance matrix (8 criteria) exercised with 9 browser checks + 1 new backend test file (existing 31 backend tests also re-verified green).",
+  "passed": 10,
+  "failed": 0,
+  "flaky_noted": 1,
+  "checks": [
+    {
+      "criterion": "The premium public landing page renders its complete editorial experience",
+      "name": "landing-page-sections-render",
+      "lane": "browser",
+      "status": "passed",
+      "evidence": "Hero ('Plan better. Connect earlier. Preserve more.'), nav, workflow eyebrow, demo CTAs, footer ('All rights reserved') and disclosure text ('not a guarantee of price') all visible after full-page scroll; no pageerror events and no HTTP >=400 responses captured during load."
+    },
+    {
+      "criterion": "Public navigation and registration paths remain functional",
+      "name": "landing-nav-and-auth-routes",
+      "lane": "browser",
+      "status": "passed",
+      "evidence": "nav-problem-link anchor sets #problem hash and scrolls to section; 'Sign in' CTA navigates to a /sign-in route; 'Register' CTA navigates to a /sign-up|register route (Clerk-backed, not a demo substitute)."
+    },
+    {
+      "criterion": "Each prominent demo shortcut launches the correct isolated role experience (farmer)",
+      "name": "demo-shortcut-farmer-enters-app",
+      "lane": "browser",
+      "status": "passed",
+      "evidence": "hero-demo-farmer-btn -> /app, 'DEMO MODE' badge and 'Farmer' role visible, no real sign-in required."
+    },
+    {
+      "criterion": "Each prominent demo shortcut launches the correct isolated role experience (trader)",
+      "name": "demo-shortcut-trader-enters-app",
+      "lane": "browser",
+      "status": "passed",
+      "evidence": "hero-demo-trader-btn -> /app with 'DEMO MODE' badge and Trader context visible."
+    },
+    {
+      "criterion": "Each prominent demo shortcut launches the correct isolated role experience (cold storage manager)",
+      "name": "demo-shortcut-storage-enters-app",
+      "lane": "browser",
+      "status": "passed",
+      "evidence": "hero-demo-storage-btn -> /app with 'DEMO MODE' badge and Storage/Manager context visible."
+    },
+    {
+      "criterion": "The public landing page is responsive",
+      "name": "landing-mobile-responsive",
+      "lane": "browser",
+      "status": "passed",
+      "evidence": "At 390x844 viewport: hero text visible, document.scrollWidth - clientWidth == 0 (no horizontal overflow), hero-demo-farmer-btn bounding box usable (>20x20px)."
+    },
+    {
+      "criterion": "The public market-reference integration still works",
+      "name": "landing-market-price-reference-displays",
+      "lane": "browser",
+      "status": "passed",
+      "evidence": "market-reference-section renders seeded rows (Orange/Pomegranate/Tomato/Onion) each labelled 'Demo data' with source/date; cross-checked against GET /api/prices (200, returns demo-sourced records with source_ref 'DEMO DATA — illustrative figure, not a real market price')."
+    },
+    {
+      "criterion": "Recovered database-backed demo APIs are operational",
+      "name": "test_tscheck_demo_apis_recovered.py",
+      "lane": "backend",
+      "status": "passed",
+      "evidence": "POST /api/demo/login (farmer/trader/storage_manager) each 200; GET /api/listings/mine, /api/requirements/mine, /api/manager/facilities each 200 with >=1 seeded row using 'Authorization: Demo <token>'; same 3 endpoints return 401 with no Authorization header."
+    },
+    {
+      "criterion": "The visual Voice AI area is truthfully represented",
+      "name": "voice-ai-simulation-labelled-and-interactive",
+      "lane": "browser",
+      "status": "flaky",
+      "evidence": "First run hit transient dev-server 429s during rapid repeated navigations (environment artifact, not an app bug); rerun passed: prompt selector toggles transcript (price/storage), play/pause toggle flips label and waveform animation state locally, description text states 'does not submit an order or make a booking', and login link reads 'Sign in to use the current assistant'."
+    },
+    {
+      "criterion": "Existing role access remains protected",
+      "name": "demo-farmer-cannot-access-manager-route",
+      "lane": "browser",
+      "status": "passed",
+      "evidence": "Demo farmer navigating directly to /app/manager/facilities is redirected back to its own dashboard ('Namaskar, Ramesh Patil', role badge 'Farmer'); no manager-only nav/content leaked. Backend cross-check: GET /api/manager/facilities with a farmer 'Demo' token returns 403 'Not allowed'."
+    }
+  ],
+  "bugs": [],
+  "action_items": [
+    "note: initial run of voice-ai-simulation-labelled-and-interactive hit transient 429s from the Vite dev server/preview proxy under rapid consecutive navigations across several checks run back-to-back; passed cleanly on rerun after a short pause. Not an application defect, but worth knowing if CI runs checks in tight succession."
+  ],
+  "retest_needed": false,
+  "notes": [
+    "Backend suite: 33/33 pytest tests pass (31 pre-existing + 2 new in test_tscheck_demo_apis_recovered.py), run against the live uvicorn server on :8001 (real Postgres, real seed data).",
+    "Confirmed demo auth header convention is 'Authorization: Demo <token>' (not 'Bearer') — this is intentional per clerk_auth.py/lib/authz.py current_member(), distinguishing demo HS256 tokens from real Clerk RS256 session tokens. No bug; documented here since it is easy to misdiagnose as broken demo login when using the wrong header scheme.",
+    "No MongoDB/third-party integrations in scope for this app (Postgres + Clerk only); integration_testing_instructions block was empty, so no separate integration lane was run beyond Clerk auth-route navigation and Postgres-backed demo API checks already covered above.",
+    "Ran the primary landing-page browser check against the public ingress URL (https://farmgrow-dev--13vfdb4h.preview.emergentagent.com) as required; all other browser checks also targeted that same ingress URL since the SPA is served from the same origin; backend tests ran against localhost:8001 per the template contract."
+  ]
+}

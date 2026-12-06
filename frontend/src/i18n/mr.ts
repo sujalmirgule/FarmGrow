@@ -30,7 +30,7 @@ const mr: Dict = {
     committed: "वचनबद्ध", declined: "नाकारले", forming: "तयार होत आहे", target_reached: "लक्ष्य गाठले",
     buyer_confirmed: "खरेदीदाराने निश्चित केले", requested: "विनंती केली", approved: "मंजूर", verified: "पडताळलेले",
     in_storage: "साठवणुकीत", partially_released: "अंशतः बाहेर", released: "बाहेर काढले", suspended: "निलंबित",
-    draft: "मसुदा — पडताळणी आवश्यक", retired: "निवृत्त",
+    draft: "मसुदा — पडताळणी आवश्यक", retired: "निवृत्त", invalid: "अवैध", inactive: "निष्क्रिय", unable_to_verify: "पडताळणी शक्य नाही",
   },
   landing: {
     eyebrow: "महाराष्ट्र · मराठी / English",

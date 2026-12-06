@@ -27,6 +27,10 @@ class MeOut(ORM):
     onboarded: bool
     trader_verification: str | None = None  # pending | verified | rejected (traders only)
     trader_verification_note: str | None = None
+    trader_gstin_format_valid: bool | None = None
+    trader_verification_provider: str | None = None
+    trader_verification_checked_at: datetime | None = None
+    trader_gstin: str | None = None
     is_demo: bool = False
     details: dict[str, str | float | list[str] | None] = {}
 
@@ -42,14 +46,14 @@ class OnboardingIn(BaseModel):
     land_acres: float | None = Field(default=None, gt=0, le=10000)
     fpo_name: str | None = Field(default=None, max_length=160)
     business_name: str | None = Field(default=None, max_length=160)
-    gstin: str | None = Field(default=None, pattern=r"^[0-9]{2}[A-Z0-9]{13}$")
+    gstin: str | None = Field(default=None, min_length=15, max_length=15)
     apmc_license_no: str | None = Field(default=None, max_length=60)
     details: dict[str, str | float | list[str] | None] = {}
 
     @model_validator(mode="after")
     def _trader_needs_business(self):
-        if self.role == "trader" and not (self.business_name and self.business_name.strip()):
-            raise ValueError("business_name is required for traders")
+        if self.role == "trader" and (not (self.business_name and self.business_name.strip()) or not self.gstin):
+            raise ValueError("business_name and gstin are required for traders")
         return self
 
 
@@ -58,6 +62,10 @@ class MePatch(BaseModel):
     full_name: str | None = Field(default=None, min_length=2, max_length=120)
     phone: str | None = Field(default=None, pattern=r"^[6-9]\d{9}$")
     details: dict[str, str | float | list[str] | None] | None = None
+
+
+class TraderGstinIn(BaseModel):
+    gstin: str = Field(min_length=15, max_length=15)
 
 
 # ---------------------------------------------------------------- reference
@@ -92,10 +100,12 @@ class ReferenceOut(BaseModel):
 class CropReferenceOut(ORM):
     id: str
     crop_id: int
+    variety: str | None
     crop_duration_days_min: int | None
     crop_duration_days_max: int | None
     maturity_indicators_en: str | None
     maturity_indicators_mr: str | None
+    handling_notes: str | None
     storage_temp_c_min: float | None
     storage_temp_c_max: float | None
     storage_rh_min: int | None
@@ -105,6 +115,8 @@ class CropReferenceOut(ORM):
     source_name: str
     source_url: str | None
     source_citation: str
+    reliability: str
+    last_reviewed_at: date | None
     status: str
     version: int
     verified_at: datetime | None
@@ -112,10 +124,12 @@ class CropReferenceOut(ORM):
 
 class CropReferenceIn(BaseModel):
     crop_id: int
+    variety: str | None = Field(default=None, max_length=80)
     crop_duration_days_min: int | None = Field(default=None, gt=0, le=2000)
     crop_duration_days_max: int | None = Field(default=None, gt=0, le=2000)
     maturity_indicators_en: str | None = None
     maturity_indicators_mr: str | None = None
+    handling_notes: str | None = Field(default=None, max_length=4000)
     storage_temp_c_min: float | None = Field(default=None, ge=-30, le=40)
     storage_temp_c_max: float | None = Field(default=None, ge=-30, le=40)
     storage_rh_min: int | None = Field(default=None, ge=0, le=100)
@@ -125,9 +139,23 @@ class CropReferenceIn(BaseModel):
     source_name: str = Field(min_length=3, max_length=200)
     source_url: str | None = Field(default=None, max_length=500)
     source_citation: str = Field(min_length=5)
+    reliability: str = Field(default="admin_review_required", max_length=40)
+    last_reviewed_at: date | None = None
 
 
 # ---------------------------------------------------------------- harvest
+class MediaOut(ORM):
+    id: str
+    entity_type: str
+    entity_id: str
+    secure_url: str
+    format: str
+    bytes: int
+    width: int | None
+    height: int | None
+    created_at: datetime
+
+
 class DeclarationIn(BaseModel):
     crop_id: int
     variety: str | None = Field(default=None, max_length=80)
@@ -151,6 +179,18 @@ class DeclarationStatusIn(BaseModel):
     status: Literal["harvested", "cancelled"]
 
 
+class MaturityEstimateOut(BaseModel):
+    available: bool
+    estimated_from: date | None = None
+    estimated_to: date | None = None
+    explanation: str
+    source_name: str | None = None
+    source_url: str | None = None
+    source_citation: str | None = None
+    reliability: str | None = None
+    last_reviewed_at: date | None = None
+
+
 class DeclarationOut(ORM):
     id: str
     farmer_id: str
@@ -168,6 +208,7 @@ class DeclarationOut(ORM):
     visible_to_buyers: bool
     is_demo: bool
     created_at: datetime
+    images: list[MediaOut] = []
 
 
 class ListingIn(BaseModel):
@@ -210,6 +251,7 @@ class ListingOut(ORM):
     status: str
     is_demo: bool
     created_at: datetime
+    images: list[MediaOut] = []
 
 
 # ---------------------------------------------------------------- requirements & matching
@@ -278,6 +320,7 @@ class MatchOut(BaseModel):
     score: int
     breakdown: dict[str, int]
     is_demo: bool
+    images: list[MediaOut] = []
 
 
 # ---------------------------------------------------------------- offers & deals
@@ -326,6 +369,7 @@ class OfferOut(ORM):
     latest: RevisionOut | None = None
     revisions: list[RevisionOut] = []
     can_respond: bool = False
+    listing_images: list[MediaOut] = []
 
 
 class DealOut(ORM):
@@ -460,6 +504,7 @@ class FacilityOut(ORM):
     created_at: datetime
     capacity: CapacityOut | None = None
     chambers: list[ChamberOut] = []
+    images: list[MediaOut] = []
 
 
 class BookingIn(BaseModel):
@@ -641,6 +686,9 @@ class AdminUserOut(ORM):
     business_name: str | None = None
     gstin: str | None = None
     apmc_license_no: str | None = None
+    trader_gstin_format_valid: bool | None = None
+    trader_verification_provider: str | None = None
+    trader_verification_checked_at: datetime | None = None
 
 
 class RoleIn(BaseModel):

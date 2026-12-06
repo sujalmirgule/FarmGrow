@@ -1,0 +1,33 @@
+{
+  "summary": "Retest of the Cloudinary signature-fix (backend/lib/media.py no longer signs max_file_size/resource_type) plus the new inline media-upload-error state. Both acceptance-matrix criteria now pass end-to-end with the real provider: signed upload succeeds, asset is registered in Postgres, projects identically to a trader, delete removes it from both Postgres and Cloudinary, and an invalid file shows a visible inline error. Pre-existing unrelated test_ai_tools.py failures (noted in iteration_2) persist unchanged and are out of scope for this fix.",
+  "passed": 2,
+  "failed": 0,
+  "checks": [
+    {
+      "criterion": "Cloudinary media lifecycle is secure and persistent",
+      "name": "test_tscheck_media_cloudinary_lifecycle.py",
+      "lane": "backend",
+      "status": "passed",
+      "evidence": "Re-ran unchanged test file (no re-authoring per retest instructions). test_upload_lifecycle_and_cross_role_projection: POST /media/upload-signature (200, secret never returned) -> real direct POST to https://api.cloudinary.com/v1_1/<cloud>/image/upload using only the signed params -> 200 with secure_url starting https://res.cloudinary.com/ (previously 401 'Invalid Signature'). POST /media registers the asset; farmer's own GET /listings/mine shows it; a different user's DELETE /media/{id} -> 404 (not found for non-owner); owner's DELETE /media/{id} -> 200, removed from /listings/mine, and confirmed gone from Cloudinary itself via cloudinary.api.resource() raising within 3 retries. test_invalid_type_and_oversize_are_rejected_by_registration: POST /media with format='gif' -> 422; with bytes=6MB -> 422. Command: `cd /app/backend && python -m pytest -q tests/test_tscheck_media_cloudinary_lifecycle.py tests/test_tscheck_media_role_scoped.py` -> 5 passed."
+    },
+    {
+      "criterion": "Cloudinary media lifecycle is secure and persistent (browser path + inline error state)",
+      "name": "farmer-listing-image-upload-succeeds-and-projects",
+      "lane": "browser",
+      "status": "passed",
+      "evidence": "Demo farmer creates a tscheck- variety listing -> uploads an invalid file (application/pdf) and the new inline error element `media-upload-error-listing-<id>` becomes visible (screenshot 'invalid-file-inline-error') -> uploads a real PNG; the live network response from cloudinary.com is captured as 200 (previously 401) and the rendered `<img data-testid=media-image-*>` src starts with https://res.cloudinary.com/ (screenshot 'image-uploaded-on-listing') -> deletes that asset (proves delete-cleanup path in the UI) -> uploads a second real PNG and captures its exact secure_url -> switches role in-app to the demo trader (same session) and finds that EXACT same secure_url rendered as an <img> on the trader's 'Find harvest' listings page (screenshot 'trader-sees-same-image'), confirming no stock-image substitution. Run twice: once via localhost preview and once explicitly through the public ingress https://farmgrow-dev--13vfdb4h.preview.emergentagent.com -- both passed."
+    }
+  ],
+  "bugs": [],
+  "action_items": [
+    "note: the prior critical Cloudinary signature bug (iteration_2) is confirmed fixed; the stale repro check farmer-listing-image-upload-fails-cloudinary-signature.mjs was removed and replaced by farmer-listing-image-upload-succeeds-and-projects.mjs covering the same criterion's now-passing happy path plus the invalid-file inline-error state.",
+    "note (carried from iteration_2, unchanged/out of scope here): tests/test_ai_tools.py::TestGroundedData::test_manager_capacity_and_schedule and ::test_unverified_reference_not_exposed still fail -- pre-existing fixture-vs-seed-data drift unrelated to the Cloudinary fix (Onion crop_reference is legitimately verified seed data; those tests' fixtures assume draft). Not re-litigated this iteration since it is outside this retest's acceptance matrix.",
+    "note: no cleanup was performed for the second (cross-role) uploaded asset created by the browser check on the preview run; it remains under its tscheck-media-<random> variety namespace on the demo farmer's account, which is acceptable residue per isolation discipline (own namespace, not seed/user data) and was explicitly noted in the check rather than risked with flaky late-stage role-switch navigation on the slower ingress."
+  ],
+  "retest_needed": false,
+  "notes": [
+    "Backend suite scoped to the two media test files directly bearing on this retest (5 passed); full-suite 3 pre-existing test_ai_tools.py failures from iteration_2 were spot-checked and remain identical/unrelated, so the full suite was not re-run in its entirety for this focused retest.",
+    "Browser check ran on both localhost and the required public ingress URL per instructions; both passed.",
+    "No MongoDB or other third-party integration beyond Cloudinary is in scope for this retest."
+  ]
+}

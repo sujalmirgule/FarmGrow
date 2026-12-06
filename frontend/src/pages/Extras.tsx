@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { DemoBadge, Field, PageHeader, ToneBadge } from "@/components/common";
-import { apiDelete, apiGet, apiPatch, apiPost, apiStream, errorMessage } from "@/lib/api";
+import { apiDelete, apiGet, apiPatch, apiPost, apiPut, apiStream, errorMessage } from "@/lib/api";
 import { inr } from "@/lib/format";
 import { useAction } from "@/hooks/useAction";
 import { useMe, useReference } from "@/hooks/useData";
@@ -254,11 +254,13 @@ export function Profile() {
   const ref = useReference();
   const fields = DETAIL_FIELDS[me.role ?? "admin"];
   const init = () => ({
-    full_name: me.full_name ?? "", phone: me.phone ?? "",
+    full_name: me.full_name ?? "", phone: me.phone ?? "", gstin: me.trader_gstin ?? "",
     ...Object.fromEntries(fields.map((f) => { const val = me.details?.[f.k]; return [f.k, Array.isArray(val) ? val.join(", ") : String(val ?? "")]; })),
   }) as Record<string, string>;
   const [f, setF] = useState<Record<string, string>>(init);
   const save = useAction((body: object) => apiPatch<Me>("/me", body), t("x.saved"));
+  const retryGstin = useAction(() => apiPost<Me>("/me/trader/gstin/retry"));
+  const updateGstin = useAction((body: { gstin: string }) => apiPut<Me>("/me/trader/gstin", body));
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     const details = Object.fromEntries(fields.map((d) => [d.k, d.list ? f[d.k].split(",").map((x) => x.trim()).filter(Boolean)
@@ -273,7 +275,7 @@ export function Profile() {
         <div><div className="text-xs text-muted-foreground">{t("x.accountType")}</div><div className="font-semibold" data-testid="profile-role">{me.role ? t(`role.${me.role}`) : "—"}</div></div>
         <div><div className="text-xs text-muted-foreground">{t("x.email")}</div><div className="truncate font-semibold" data-testid="profile-email">{me.email ?? "—"}</div></div>
         <div><div className="text-xs text-muted-foreground">{t("common.district")}</div><div className="font-semibold" data-testid="profile-district">{ref.district(me.district_id ?? undefined)}</div></div>
-        {me.role === "trader" && <div className="sm:col-span-3"><ToneBadge tone={me.trader_verification === "verified" ? "green" : "amber"} testid="profile-verification">{t(`status.${me.trader_verification ?? "pending"}`)}</ToneBadge></div>}
+        {me.role === "trader" && <div className="flex flex-wrap items-center gap-3 sm:col-span-3"><ToneBadge tone={me.trader_verification === "verified" ? "green" : me.trader_verification === "invalid" ? "red" : "amber"} testid="profile-verification">{t(`status.${me.trader_verification ?? "pending"}`)}</ToneBadge><span className="text-xs text-muted-foreground" data-testid="profile-gstin-verification-note">{me.trader_verification_note ?? (me.trader_verification === "verified" ? "Verified through an administrative exception; no GST provider result is recorded." : "GSTIN verification is pending.")}</span>{me.trader_verification !== "verified" && me.trader_verification !== "invalid" && <Button size="sm" variant="outline" onClick={() => retryGstin.mutate(undefined)} disabled={retryGstin.isPending} data-testid="profile-gstin-retry-button">Retry GST verification</Button>}</div>}
       </div>
       <form onSubmit={submit} className="grid gap-4 rounded-xl border bg-card p-5 sm:grid-cols-2" data-testid="profile-form">
         <Field label={t("onboarding.fullName")}><Input required minLength={2} value={f.full_name} onChange={(e) => setF({ ...f, full_name: e.target.value })} data-testid="profile-name-input" /></Field>
@@ -285,6 +287,7 @@ export function Profile() {
               : <Input value={f[d.k]} type={d.k === "capacity_tonnes" ? "number" : "text"} onChange={(e) => setF({ ...f, [d.k]: e.target.value })} data-testid={`profile-${d.k}-input`} />}
           </Field>
         ))}
+        {me.role === "trader" && <div className="sm:col-span-2"><Field label={t("onboarding.gstin")}><div className="flex gap-2"><Input value={f.gstin} maxLength={15} onChange={(e) => setF({ ...f, gstin: e.target.value.toUpperCase() })} data-testid="profile-gstin-input" /><Button type="button" variant="outline" onClick={() => updateGstin.mutate({ gstin: f.gstin })} disabled={updateGstin.isPending} data-testid="profile-gstin-update-button">Update GSTIN</Button></div></Field></div>}
         <div className="sm:col-span-2"><Button type="submit" disabled={save.isPending} data-testid="profile-save-button">{t("x.save")}</Button></div>
       </form>
     </div>

@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { CropSelect, DemoBadge, DistrictSelect, EmptyState, PageHeader, ToneBadge } from "@/components/common";
 import { OfferDialog } from "@/components/OfferDialog";
+import { MediaGallery } from "@/components/MediaGallery";
 import { apiGet } from "@/lib/api";
 import { fmtDate, inr, qtl } from "@/lib/format";
 import { useMe, useReference } from "@/hooks/useData";
@@ -38,6 +39,7 @@ export default function Supply() {
                 <div className="text-sm"><div className="font-heading text-lg font-bold">{qtl(l.available_qty_kg)}</div><div className="text-muted-foreground">{inr(l.asking_price_per_qtl)}{t("unit.perQtl")} · {fmtDate(l.available_from)}</div></div>
                 <Button size="sm" disabled={!verified} onClick={() => setOfferFor(l)} data-testid={`supply-offer-${l.id}`}>{t("offer.make")}</Button>
               </div>
+              <MediaGallery images={l.images} entityType="listing" entityId={l.id} label="Produce photos" />
             </div>
           ))}
         </TabsContent>
@@ -48,6 +50,7 @@ export default function Supply() {
               <div className="flex flex-wrap items-center gap-2"><span className="font-heading font-semibold">{ref.crop(d.crop_id)}</span>{d.variety && <span className="text-sm text-muted-foreground">{d.variety}</span>}<ToneBadge tone="blue">{t("req.expectedHarvest")}</ToneBadge><DemoBadge show={d.is_demo} /></div>
               <div className="mt-1 text-sm text-muted-foreground">{d.farmer_name} · {ref.district(d.district_id)}</div>
               <div className="mt-2 text-sm"><b>{qtl(d.expected_qty_kg)}</b> · {fmtDate(d.expected_from)} – {fmtDate(d.expected_to)}</div>
+              <MediaGallery images={d.images} entityType="declaration" entityId={d.id} label="Harvest photos" />
             </div>
           ))}
         </TabsContent>

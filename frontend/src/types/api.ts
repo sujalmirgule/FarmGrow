@@ -12,8 +12,12 @@ export interface Me {
   status: string;
   district_id: number | null;
   onboarded: boolean;
-  trader_verification: "pending" | "verified" | "rejected" | null;
+  trader_verification: "pending" | "verified" | "rejected" | "invalid" | "inactive" | "unable_to_verify" | null;
   trader_verification_note: string | null;
+  trader_gstin_format_valid: boolean | null;
+  trader_verification_provider: string | null;
+  trader_verification_checked_at: string | null;
+  trader_gstin: string | null;
   is_demo: boolean;
   details: Record<string, string | number | string[] | null>;
 }
@@ -48,10 +52,12 @@ export interface Reference { districts: District[]; markets: Market[]; crops: Cr
 export interface CropReference {
   id: string;
   crop_id: number;
+  variety: string | null;
   crop_duration_days_min: number | null;
   crop_duration_days_max: number | null;
   maturity_indicators_en: string | null;
   maturity_indicators_mr: string | null;
+  handling_notes: string | null;
   storage_temp_c_min: number | null;
   storage_temp_c_max: number | null;
   storage_rh_min: number | null;
@@ -61,9 +67,29 @@ export interface CropReference {
   source_name: string;
   source_url: string | null;
   source_citation: string;
+  reliability: string;
+  last_reviewed_at: string | null;
   status: "draft" | "verified" | "retired";
   version: number;
   verified_at: string | null;
+}
+
+export interface MaturityEstimate {
+  available: boolean; estimated_from: string | null; estimated_to: string | null; explanation: string;
+  source_name: string | null; source_url: string | null; source_citation: string | null;
+  reliability: string | null; last_reviewed_at: string | null;
+}
+
+export interface MediaAsset {
+  id: string;
+  entity_type: "declaration" | "listing" | "facility";
+  entity_id: string;
+  secure_url: string;
+  format: string;
+  bytes: number;
+  width: number | null;
+  height: number | null;
+  created_at: string;
 }
 
 export interface Declaration {
@@ -83,6 +109,7 @@ export interface Declaration {
   visible_to_buyers: boolean;
   is_demo: boolean;
   created_at: string;
+  images: MediaAsset[];
 }
 
 export interface Listing {
@@ -105,6 +132,7 @@ export interface Listing {
   status: string;
   is_demo: boolean;
   created_at: string;
+  images: MediaAsset[];
 }
 
 export interface Requirement {
@@ -147,6 +175,7 @@ export interface Match {
   score: number;
   breakdown: Record<string, number>;
   is_demo: boolean;
+  images: MediaAsset[];
 }
 
 export interface Revision {
@@ -178,6 +207,7 @@ export interface Offer {
   latest: Revision | null;
   revisions: Revision[];
   can_respond: boolean;
+  listing_images: MediaAsset[];
 }
 
 export interface Deal {
@@ -267,6 +297,7 @@ export interface Facility {
   created_at: string;
   capacity: Capacity | null;
   chambers: Chamber[];
+  images: MediaAsset[];
 }
 
 export interface Booking {
@@ -383,6 +414,9 @@ export interface AdminUser {
   business_name: string | null;
   gstin: string | null;
   apmc_license_no: string | null;
+  trader_gstin_format_valid: boolean | null;
+  trader_verification_provider: string | null;
+  trader_verification_checked_at: string | null;
 }
 
 export interface AdminOverview {

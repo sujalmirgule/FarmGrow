@@ -81,6 +81,7 @@ async def list_users(role: str | None = None, verification: str | None = None, _
         o = AdminUserOut.model_validate(u)
         if tp:
             o.trader_verification, o.business_name, o.gstin, o.apmc_license_no = tp.verification_status, tp.business_name, tp.gstin, tp.apmc_license_no
+            o.trader_gstin_format_valid, o.trader_verification_provider, o.trader_verification_checked_at = tp.gstin_format_valid, tp.verification_provider, tp.verification_checked_at
         out.append(o)
     return out
 

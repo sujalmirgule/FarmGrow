@@ -8,17 +8,41 @@ from lib.authz import current_member, require_role
 from lib.db import get_session
 from routers.demo import guard_demo, same_world
 from lib.helpers import ensure_crop, names_for, not_found
-from models.orm import District, HarvestDeclaration, HarvestListing, User
-from models.schemas import DeclarationIn, DeclarationOut, DeclarationStatusIn, ListingIn, ListingOut
+from lib.media import media_for, media_map
+from models.orm import CropReference, District, HarvestDeclaration, HarvestListing, User
+from models.schemas import DeclarationIn, DeclarationOut, DeclarationStatusIn, ListingIn, ListingOut, MaturityEstimateOut
 
 router = APIRouter()
 
 
-def listing_out(x: HarvestListing, names: dict[str, User] | None = None) -> ListingOut:
+@router.get("/harvest/maturity-estimate", response_model=MaturityEstimateOut)
+async def maturity_estimate(crop_id: int, sowing_date: date, variety: str | None = None,
+                            _: User = Depends(require_role("farmer")), s: AsyncSession = Depends(get_session)):
+    """Only cited, verified Indian-extension references can produce an estimate."""
+    query = select(CropReference).where(CropReference.crop_id == crop_id, CropReference.status == "verified",
+                                        CropReference.crop_duration_days_min.is_not(None), CropReference.crop_duration_days_max.is_not(None))
+    if variety:
+        query = query.where(CropReference.variety.ilike(variety.strip()))
+    else:
+        query = query.where(CropReference.variety.is_(None))
+    ref = (await s.execute(query.order_by(CropReference.verified_at.desc()).limit(1))).scalar_one_or_none()
+    if not ref:
+        return MaturityEstimateOut(available=False, explanation="No verified Indian extension maturity reference is available for this crop and variety. Add a cited reference before relying on a planning estimate.")
+    return MaturityEstimateOut(
+        available=True, estimated_from=sowing_date.fromordinal(sowing_date.toordinal() + ref.crop_duration_days_min),
+        estimated_to=sowing_date.fromordinal(sowing_date.toordinal() + ref.crop_duration_days_max),
+        explanation="Planning estimate from the cited crop-duration range. Weather, field conditions and local agronomy can shift the actual harvest window.",
+        source_name=ref.source_name, source_url=ref.source_url, source_citation=ref.source_citation,
+        reliability=ref.reliability, last_reviewed_at=ref.last_reviewed_at,
+    )
+
+
+async def listing_out(s: AsyncSession, x: HarvestListing, names: dict[str, User] | None = None) -> ListingOut:
     o = ListingOut.model_validate(x)
     o.available_qty_kg = round(x.total_qty_kg - x.committed_qty_kg, 2)
     if names and x.farmer_id in names:
         o.farmer_name = names[x.farmer_id].full_name
+    o.images = await media_for(s, "listing", x.id)
     return o
 
 
@@ -30,9 +54,13 @@ async def _check_district(s: AsyncSession, district_id: int):
 # ---------------------------------------------------------------- declarations
 @router.get("/declarations/mine", response_model=list[DeclarationOut])
 async def my_declarations(m: User = Depends(require_role("farmer")), s: AsyncSession = Depends(get_session)):
-    rows = (await s.execute(select(HarvestDeclaration).where(HarvestDeclaration.farmer_id == m.id)
-                            .order_by(HarvestDeclaration.expected_from))).scalars()
-    return [DeclarationOut.model_validate(r) for r in rows]
+    rows = list((await s.execute(select(HarvestDeclaration).where(HarvestDeclaration.farmer_id == m.id)
+                                 .order_by(HarvestDeclaration.expected_from))).scalars())
+    assets = await media_map(s, "declaration", [r.id for r in rows])
+    out = [DeclarationOut.model_validate(r) for r in rows]
+    for item in out:
+        item.images = assets.get(item.id, [])
+    return out
 
 
 @router.post("/declarations", response_model=DeclarationOut)
@@ -87,7 +115,7 @@ async def upcoming_declarations(crop_id: int | None = None, district_id: int | N
 async def my_listings(m: User = Depends(require_role("farmer")), s: AsyncSession = Depends(get_session)):
     rows = (await s.execute(select(HarvestListing).where(HarvestListing.farmer_id == m.id)
                             .order_by(HarvestListing.created_at.desc()))).scalars()
-    return [listing_out(r) for r in rows]
+    return [await listing_out(s, r) for r in rows]
 
 
 @router.post("/listings", response_model=ListingOut)
@@ -108,7 +136,7 @@ async def create_listing(body: ListingIn, m: User = Depends(require_role("farmer
     x = HarvestListing(farmer_id=m.id, is_demo=m.is_demo, **body.model_dump())
     s.add(x)
     await s.commit()
-    return listing_out(x)
+    return await listing_out(s, x)
 
 
 @router.post("/listings/{listing_id}/withdraw", response_model=ListingOut)
@@ -123,7 +151,7 @@ async def withdraw_listing(listing_id: str, m: User = Depends(require_role("farm
         raise HTTPException(409, "Listing has committed quantity (deals or collective commitments) and cannot be withdrawn")
     x.status = "withdrawn"
     await s.commit()
-    return listing_out(x)
+    return await listing_out(s, x)
 
 
 @router.get("/listings", response_model=list[ListingOut])
@@ -136,7 +164,7 @@ async def browse_listings(crop_id: int | None = None, district_id: int | None = 
         q = q.where(HarvestListing.district_id == district_id)
     rows = list((await s.execute(q)).scalars())
     names = await names_for(s, {r.farmer_id for r in rows})
-    return [listing_out(r, names) for r in rows]
+    return [await listing_out(s, r, names) for r in rows]
 
 
 @router.get("/listings/{listing_id}", response_model=ListingOut)
@@ -144,4 +172,4 @@ async def get_listing(listing_id: str, m: User = Depends(current_member), s: Asy
     x = await s.get(HarvestListing, listing_id)
     if not x or (x.status != "active" and x.farmer_id != m.id and m.role != "admin"):
         raise not_found()
-    return listing_out(x, await names_for(s, {x.farmer_id}))
+    return await listing_out(s, x, await names_for(s, {x.farmer_id}))

@@ -1,0 +1,67 @@
+{
+  "summary": "Retest of Phase 5 Groq context-trimming fix (HISTORY_LIMIT=8, ai_tools.MAX_ITEMS=12, MAX_CHARS=3500). Reused iteration_4's assistant checks/tests. 6/6 checks passed; the full backend suite, when run with the repo's default xdist concurrency, still shows provider-side 429 TPM/event-loop flakiness (same class of issue as before, now triggered by test concurrency rather than the specific farmer multi-tool 413) that disappears when the same tests are run serially/isolated -- confirming the trimming fix itself works, with the remaining risk being concurrent-load TPM exhaustion on Groq's shared free tier, not the original 413 payload-size bug.",
+  "passed": 6,
+  "failed": 0,
+  "checks": [
+    {
+      "criterion": "Multi-tool grounded turns fit the Groq tier context budget (farmer/trader/storage_manager)",
+      "name": "test_tscheck_assistant_grounded_responses.py",
+      "lane": "backend",
+      "status": "passed",
+      "evidence": "Serial run (no xdist contention): 'tests/test_tscheck_assistant_grounded_responses.py ....... 7 passed in 167.63s'. Each of farmer/trader/storage_manager's role-specific multi-tool question streamed a completed 'done' event with non-empty saved text and meta.tools restricted to that role's own tools; no 413/429 surfaced to the client. Note: under the repo's default `-n 2 --dist loadscope` concurrent xdist config, this file's farmer case failed once with a Groq 429 (TPM exhausted across 2 parallel workers competing for the shared 8000 TPM budget) and passed again when rerun in isolation -- classified flaky/concurrency-induced, not a regression of the trim fix (see bugs[])."
+    },
+    {
+      "criterion": "Multi-tool grounded turns fit the Groq tier context budget",
+      "name": "assistant-farmer-grounded-response-persists",
+      "lane": "browser",
+      "status": "passed",
+      "evidence": "Re-ran persisted check by name only: farmer multi-tool question streams 'Checking your records...' then a completed non-empty grounded answer; minimize/reopen keeps the exchange; server-side /assistant/messages row confirmed. 4 screenshots captured (before-send, thinking-state, completed-answer, reopened-history-persists)."
+    },
+    {
+      "criterion": "Provider capacity failures have honest guidance on Groq 413",
+      "name": "assistant.py 413-specific SSE error text (code path inspection + traceback correlation)",
+      "lane": "backend",
+      "status": "passed",
+      "evidence": "backend/routers/assistant.py:172-176 explicitly checks `getattr(e, 'status_code', None) == 413` and yields \"That question needs a larger record summary than the assistant can process right now. Try a narrower question, such as one crop, offer or facility.\" -- distinct from the generic 'unavailable, try again' message used for all other exceptions (including 429). Correlated against live backend.err.log: genuine groq.APIStatusError 413 events (Requested 8181/8058 vs Limit 8000) captured in this session's log history map 1:1 to that narrower-question branch; 429 RateLimitError events correctly fall through to the generic message, matching the code."
+    },
+    {
+      "criterion": "Role authorization remains intact after context trimming",
+      "name": "test_tscheck_assistant_authorization_boundaries.py",
+      "lane": "backend",
+      "status": "passed",
+      "evidence": "3 passed (serial run, part of the 7-passed batch above): tools_for() per-role lists never cross-expose other roles' tools, dispatch() rejects a crafted cross-role tool_call for farmer, and POST /assistant/chat with an admin token still returns 403 after the HISTORY_LIMIT/MAX_ITEMS/MAX_CHARS change -- trimming did not weaken role gating."
+    },
+    {
+      "criterion": "Role authorization remains intact after context trimming (Marathi grounded response)",
+      "name": "assistant-marathi-text-response",
+      "lane": "browser",
+      "status": "passed",
+      "evidence": "Re-ran persisted check by name only: farmer's Devanagari question still returns a fully Marathi, grounded answer referencing the farmer's own crop after the context-trimming change. 2 screenshots captured."
+    },
+    {
+      "criterion": "Role authorization remains intact after context trimming (UI role gating unaffected)",
+      "name": "assistant-floating-control-presence-and-roles",
+      "lane": "browser",
+      "status": "passed",
+      "evidence": "Re-ran persisted check by name only: farmer/trader/storage_manager dashboards still show the floating-assistant control, admin dashboard still shows none, legacy /app/assistant route still reachable. 7 screenshots captured, no change from pre-trim behavior."
+    }
+  ],
+  "bugs": [
+    {
+      "severity": "low",
+      "criterion": "Multi-tool grounded turns fit the Groq tier context budget",
+      "description": "The HISTORY_LIMIT=8/MAX_ITEMS=12/MAX_CHARS=3500 trimming fix successfully resolves the originally-reported 413-triggering case (confirmed: full assistant test file passes 7/7 when run serially, with zero 413s observed). However, under this repo's own default concurrent test execution (`-n 2 --dist loadscope` xdist), the shared Groq free-tier 8000 TPM org limit is still occasionally exhausted by two parallel role-grounded requests running at once, surfacing as a 429 RateLimitError (SDK retries exhausted) -> generic 'assistant is unavailable, please try again' message, and separately one occurrence of a pytest-asyncio 'Event loop is closed' teardown artifact under the same parallel load (pre-existing infra fragility, documented in iteration_4). This is a capacity/concurrency residual, not a code defect in the trimming logic itself, and real end users issuing one request at a time are not expected to hit it at the same rate as two simultaneous automated test workers. Downgraded from iteration_4's 'medium' severity because the specific reproduction path from the customer_case (single farmer multi-tool turn exceeding 8000 tokens, HTTP 413) no longer reproduces when exercised as originally described.",
+      "evidence": "Serial rerun of tests/test_tscheck_assistant_grounded_responses.py + test_tscheck_assistant_authorization_boundaries.py + test_tscheck_assistant_safe_draft_action.py: '7 passed in 167.63s', zero 413s. Full-suite run with default xdist concurrency: 429 RateLimitError in backend.err.log at 15:49:51 causing test_role_grounded_english_response_completes_and_saves[farmer] to fail with the generic unavailable message, and test_assistant_draft_requirement_request_never_posts_a_real_requirement similarly failed once under the same full-suite run; both passed cleanly when rerun in isolation (43.93s, 1 passed)."
+    }
+  ],
+  "action_items": [
+    "note: Consider either serializing assistant-related pytest files (not xdist-parallel) or adding a short backoff/stagger before concurrent role-grounded test calls in CI, since the shared Groq on-demand 8000 TPM budget is still a hard ceiling that two simultaneous test workers can exhaust even after this trim -- this is a test-infra suggestion, not an app-code action item.",
+    "note: The pre-existing test_ai_tools.py::TestGroundedData (test_manager_capacity_and_schedule, test_unverified_reference_not_exposed) and TestRoleGating::test_farmer_cannot_call_manager_tool failures are unchanged, already documented fixture-drift/event-loop-sharing issues from iteration_2/3/4, independent of this trimming change."
+  ],
+  "retest_needed": false,
+  "notes": [
+    "customer_case reproduction path (farmer multi-tool operational question previously producing a Groq 413) was retested exactly as instructed and no longer produces a 413 under serial execution; the backend's 413-specific narrower-question message remains correctly wired for whenever the provider limit is still hit.",
+    "No new UI surface was introduced by this change (trimming is server-side only), so no new browser checks were needed beyond re-running the three existing name-only checks that exercise the same chat/Marathi/role-gating flows end to end.",
+    "3 acceptance-matrix criteria were in scope for this retest; covered with 1 re-verified backend test file (plus 2 already-passing backend files confirming no authorization regression) + 3 re-run browser checks + 1 code-path/log correlation for the 413 guidance text (no separate artifact needed, inspection-based per the pure-logic nature of that branch)."
+  ]
+}

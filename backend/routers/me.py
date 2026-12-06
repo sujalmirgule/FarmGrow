@@ -5,12 +5,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from lib.authz import SELF_SERVE_ROLES, current_member
 from lib.db import get_session
 from lib.helpers import now_utc
+from lib.gstin import is_valid_gstin, normalize_gstin
 from lib.notify import notify
 from models.orm import (
     BuyerRequirement, Deal, District, FarmerProfile, HarvestDeclaration, HarvestListing, Offer,
     PoolContribution, StorageAlert, StorageBooking, StorageFacility, StorageLot, TraderProfile, User,
 )
-from models.schemas import DashboardOut, MeOut, MePatch, OnboardingIn
+from models.schemas import DashboardOut, MeOut, MePatch, OnboardingIn, TraderGstinIn
 
 router = APIRouter()
 
@@ -26,6 +27,10 @@ async def _me_out(s: AsyncSession, m: User) -> MeOut:
         if p:
             out.trader_verification = p.verification_status
             out.trader_verification_note = p.verification_note
+            out.trader_gstin_format_valid = p.gstin_format_valid
+            out.trader_verification_provider = p.verification_provider
+            out.trader_verification_checked_at = p.verification_checked_at
+            out.trader_gstin = p.gstin
     return out
 
 
@@ -49,11 +54,65 @@ async def onboarding(body: OnboardingIn, m: User = Depends(current_member), s: A
         s.add(FarmerProfile(user_id=m.id, village=body.village, taluka=body.taluka,
                             land_acres=body.land_acres, fpo_name=body.fpo_name))
     elif body.role == "trader":
-        s.add(TraderProfile(user_id=m.id, business_name=body.business_name.strip(), gstin=body.gstin,
-                            apmc_license_no=body.apmc_license_no, verification_status="pending"))
-        for (aid,) in (await s.execute(select(User.id).where(User.role == "admin"))).all():
-            await notify(s, aid, "trader_pending", {"name": m.full_name, "business": body.business_name},
-                         link="/app/admin/verifications")
+        gstin = normalize_gstin(body.gstin or "")
+        valid = is_valid_gstin(gstin)
+        status = "pending" if valid else "invalid"
+        note = None if valid else "GSTIN structure or checksum is invalid. Correct it before verification can continue."
+        s.add(TraderProfile(user_id=m.id, business_name=body.business_name.strip(), gstin=gstin,
+                            apmc_license_no=body.apmc_license_no, verification_status=status, gstin_format_valid=valid,
+                            verification_note=note, verification_provider="format_checksum", verification_checked_at=now_utc(),
+                            verification_response={"mode": "no_provider_configured", "format_valid": valid}))
+        if not valid:
+            for (aid,) in (await s.execute(select(User.id).where(User.role == "admin"))).all():
+                await notify(s, aid, "trader_gstin_exception", {"name": m.full_name, "business": body.business_name},
+                             link="/app/admin/verifications")
+    await s.commit()
+    return await _me_out(s, m)
+
+
+@router.put("/me/trader/gstin", response_model=MeOut)
+async def update_trader_gstin(body: TraderGstinIn, m: User = Depends(current_member), s: AsyncSession = Depends(get_session)):
+    if m.role != "trader":
+        raise HTTPException(403, "Only traders can update GSTIN")
+    profile = await s.get(TraderProfile, m.id)
+    if not profile:
+        raise HTTPException(404, "Trader profile not found")
+    gstin = normalize_gstin(body.gstin)
+    valid = is_valid_gstin(gstin)
+    profile.gstin, profile.gstin_format_valid = gstin, valid
+    profile.verification_status = "pending" if valid else "invalid"
+    profile.verification_note = None if valid else "GSTIN structure or checksum is invalid."
+    profile.verification_provider, profile.verification_checked_at = "format_checksum", now_utc()
+    profile.verification_response, profile.verification_attempts = {"mode": "no_provider_configured", "format_valid": valid}, 0
+    await s.commit()
+    return await _me_out(s, m)
+
+
+@router.post("/me/trader/gstin/retry", response_model=MeOut)
+async def retry_gstin_verification(m: User = Depends(current_member), s: AsyncSession = Depends(get_session)):
+    if m.role != "trader":
+        raise HTTPException(403, "Only traders can retry GST verification")
+    profile = await s.get(TraderProfile, m.id)
+    if not profile or not profile.gstin:
+        raise HTTPException(422, "Add a GSTIN before requesting verification")
+    if not is_valid_gstin(profile.gstin):
+        profile.gstin_format_valid, profile.verification_status = False, "invalid"
+        profile.verification_note = "GSTIN structure or checksum is invalid."
+        await s.commit()
+        return await _me_out(s, m)
+    if profile.verification_checked_at and (now_utc() - profile.verification_checked_at).total_seconds() < 60:
+        raise HTTPException(429, "Please wait one minute before retrying verification")
+    # Integration boundary: a configured authorized GSP/ASP replaces this branch; format alone never verifies.
+    profile.gstin_format_valid = True
+    profile.verification_status = "unable_to_verify"
+    profile.verification_note = "No authorized GST verification provider is configured. Your GSTIN has not been verified."
+    profile.verification_provider = "not_configured"
+    profile.verification_checked_at = now_utc()
+    profile.verification_attempts += 1
+    profile.verification_response = {"status": "provider_not_configured", "format_valid": True}
+    for (aid,) in (await s.execute(select(User.id).where(User.role == "admin"))).all():
+        await notify(s, aid, "trader_gstin_exception", {"name": m.full_name, "business": profile.business_name},
+                     link="/app/admin/verifications", dedupe_key=f"gstin-exception:{m.id}:{profile.verification_attempts}")
     await s.commit()
     return await _me_out(s, m)
 

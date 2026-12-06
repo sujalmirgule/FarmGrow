@@ -11,6 +11,7 @@ import { fmtDate, fmtDateTime, inr, qtl } from "@/lib/format";
 import { useAction } from "@/hooks/useAction";
 import { useMe, useReference } from "@/hooks/useData";
 import { cn } from "@/lib/utils";
+import { MediaGallery } from "@/components/MediaGallery";
 import type { Deal, Offer } from "@/types/api";
 
 export function Offers() {
@@ -58,6 +59,7 @@ export function OfferDetail() {
     <div className="grid gap-6 lg:grid-cols-12">
       <div className="lg:col-span-7">
         <PageHeader title={`${ref.crop(o.crop_id)} · ${me?.id === o.farmer_id ? o.trader_name : o.farmer_name}`} action={<StatusBadge status={o.status} testid="offer-status" />} />
+        <MediaGallery images={o.listing_images} entityType="listing" entityId={o.listing_id} label="Listed produce photos" />
         <h2 className="mb-3 text-sm font-semibold uppercase tracking-wider text-muted-foreground">{t("offer.history")}</h2>
         <ol className="space-y-3" data-testid="offer-history">
           {o.revisions.map((r) => {

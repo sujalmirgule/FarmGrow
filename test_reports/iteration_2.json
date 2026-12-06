@@ -1,0 +1,93 @@
+{
+  "summary": "Phase 3-4 acceptance matrix (Cloudinary media, cited crop-reference maturity estimation, scheduled alerts) exercised with 6 new backend test files + 1 pre-existing backend suite re-run + 2 new browser checks. A critical, reproducible bug was found in the Cloudinary signed-upload flow that blocks the entire media criterion end-to-end (backend and browser evidence agree). All other new criteria passed.",
+  "passed": 6,
+  "failed": 3,
+  "checks": [
+    {
+      "criterion": "Cloudinary media is secure and persistent",
+      "name": "test_tscheck_media_cloudinary_lifecycle.py",
+      "lane": "backend",
+      "status": "failed",
+      "evidence": "POST /api/media/upload-signature (200, no secret in response) -> real direct POST to https://api.cloudinary.com/v1_1/<cloud>/image/upload using only the signed params returned -> Cloudinary itself returns 401 'Invalid Signature ... String to sign - allowed_formats=jpeg,jpg,png,webp&folder=...&timestamp=...'. Root cause confirmed independently: backend's lib/media.py upload_signature() signs {timestamp, folder, allowed_formats, max_file_size, resource_type}, but Cloudinary's own signature verification excludes max_file_size and resource_type from the string-to-sign, so the server-issued signature can never match what Cloudinary recomputes (verified by recomputing both hashes locally with the real CLOUDINARY_API_SECRET: full-params hash != reduced-params hash)."
+    },
+    {
+      "criterion": "Cloudinary media is secure and persistent (UI cross-check)",
+      "name": "farmer-listing-image-upload-fails-cloudinary-signature",
+      "lane": "browser",
+      "status": "failed",
+      "evidence": "Demo farmer -> My harvests -> 'Add photos' on a declaration -> selecting a real tiny PNG triggers the exact same network call captured live in the browser: cloudinary.com response status 401, body 'Invalid Signature ... String to sign - allowed_formats=jpeg,jpg,png,webp&folder=farmgrow/<uid>/declaration/<id>&timestamp=...'. Confirms the backend bug reproduces for real end users through the actual UI, not just via direct API calls. Additionally noted (not separately scored): the UI gives no visible error/toast on this failure -- the upload silently does nothing from the user's perspective."
+    },
+    {
+      "criterion": "Uploaded harvest and facility images appear to relevant other roles",
+      "name": "test_tscheck_media_cloudinary_lifecycle.py (cross-role projection assertions)",
+      "lane": "backend",
+      "status": "failed",
+      "evidence": "Same test file as above; the cross-role projection assertions (trader sees the exact secure_url on GET /listings) never execute because step 2 (the real Cloudinary upload) fails first with 401 -- this criterion is entirely blocked by the Cloudinary signature bug, since no media asset can ever be created by any real user."
+    },
+    {
+      "criterion": "Media operations are role-scoped",
+      "name": "test_tscheck_media_role_scoped.py",
+      "lane": "backend",
+      "status": "passed",
+      "evidence": "POST /media/upload-signature as farmer against a manager-owned facility -> 403; as manager against a farmer-owned listing -> 403; as manager against a declaration -> 403; same request with no Authorization header -> 401. All 4 assertions passed against freshly created tscheck- fixtures."
+    },
+    {
+      "criterion": "Verified Indian-extension maturity estimates are deterministic and honest",
+      "name": "test_tscheck_maturity_estimate_deterministic.py",
+      "lane": "backend",
+      "status": "passed",
+      "evidence": "GET /harvest/maturity-estimate?crop_id=1&variety=Bhima Super called twice with identical inputs returned byte-identical JSON (planning window 2026-09-09..2026-09-14, source 'ICAR crop advisory and ICAR-DOGR extension guidance', reviewed 2026-12-06); crop_id=3/'Kufri Chipsona-3' (verified storage-only reference, no crop-duration data) honestly returns available=false rather than inventing a date; an unknown variety also returns available=false with an explanation."
+    },
+    {
+      "criterion": "The maturity estimate is usable in My Harvest",
+      "name": "harvest-declaration-shows-maturity-estimate",
+      "lane": "browser",
+      "status": "passed",
+      "evidence": "Demo farmer -> My harvests -> Declare harvest -> crop=Onion, variety='Bhima Super', sowing date filled -> 'VERIFIED CROP GUIDANCE' and 'Planning window: 09 Sept 2026 - 14 Sept 2026' with 'Source: ICAR crop advisory and ICAR-DOGR extension guidance - reviewed 06 Dec 2026' render live inside the still-open, unsaved dialog (Save button not yet clicked) -- confirms the estimate appears without mutating/submitting the declaration."
+    },
+    {
+      "criterion": "Scheduled reminders and storage recommendations can be simulated",
+      "name": "test_tscheck_scheduled_alerts_simulation.py",
+      "lane": "backend",
+      "status": "passed",
+      "evidence": "Built an isolated tscheck- facility/booking/lot fixture chain (manager creates facility -> admin approves -> farmer books -> manager approves+intakes with received_on 10 days back) then POST /admin/jobs/test-daily?today=<today> (admin-only; 403 for manager/farmer, 401 unauthenticated) returned stats.alerts>=1; GET /manager/alerts shows a persisted 'inspection_due' alert with no 'spoiled/spoilage' wording anywhere in the payload; GET /notifications for both the facility manager and the original booking requester (farmer) each contain a 'storage_alert' notification."
+    },
+    {
+      "criterion": "Existing real workflow boundaries remain intact",
+      "name": "pre-existing backend suite (matching/offers/collective/storage booking/manager isolation)",
+      "lane": "backend",
+      "status": "passed",
+      "evidence": "Re-ran test_tscheck_cold_storage_booking_workflow.py, test_tscheck_farmer_offer_on_requirement.py, test_tscheck_offer_negotiation_and_visibility.py, test_tscheck_role_isolation_manager_bookings.py, test_tscheck_demo_apis_recovered.py unchanged -- all pass; pending bookings confirmed not to reduce confirmed capacity (existing assertions in test_tscheck_cold_storage_booking_workflow.py)."
+    },
+    {
+      "criterion": "Existing estimator and reference rules remain transparent",
+      "name": "test_tscheck_estimator_and_reference_transparency.py",
+      "lane": "backend",
+      "status": "passed",
+      "evidence": "POST /calc/sell-vs-store returns labels containing both the user-assumption disclosure ('The future price is the user's own assumption...') and the non-guarantee disclosure ('Results are estimates, not guaranteed returns.'); GET /crops/1/guidance (public, unauthenticated) returns only the verified onion record; GET /crops/2/guidance (only a draft reference exists for that crop) returns null, confirming draft references stay unavailable to public guidance."
+    }
+  ],
+  "bugs": [
+    {
+      "severity": "critical",
+      "criterion": "Cloudinary media is secure and persistent / Uploaded images appear to relevant other roles",
+      "description": "backend/lib/media.py's upload_signature() includes 'max_file_size' and 'resource_type' in the dict it signs with the Cloudinary API secret. Cloudinary's own signed-upload verification explicitly excludes both of those from the string-to-sign (max_file_size is not a signable param at all, and resource_type is one of the standard excluded params per Cloudinary's documented signing rules: file, cloud_name, resource_type, api_key are never signed). Because the two sides compute the hash over different parameter sets, the signature the backend issues can NEVER be accepted by Cloudinary for a real signed upload, for ANY role or entity type. This was reproduced live three ways: (1) a direct POST to Cloudinary using exactly the params the signing endpoint returned, (2) recomputing both the 'with max_file_size/resource_type' and 'without' hashes locally using the real secret from backend/.env and confirming they differ, and (3) performing the actual drag-and-drop-equivalent upload through the running farmer UI, where the browser's own network log shows Cloudinary returning 401 'Invalid Signature'. End effect: no farmer, trader-facing, or storage-manager image upload can ever succeed in this build.",
+      "evidence": "Backend: tests/test_tscheck_media_cloudinary_lifecycle.py::test_upload_lifecycle_and_cross_role_projection fails at the Cloudinary upload step with 'Invalid Signature ... String to sign - allowed_formats=jpeg,jpg,png,webp&folder=farmgrow/<uid>/listing/<id>&timestamp=<ts>'. Browser: check farmer-listing-image-upload-fails-cloudinary-signature captured the same live 401 from cloudinary.com while using the farmer harvest-photo uploader in the running app."
+    }
+  ],
+  "action_items": [
+    "fix_recommended (see bugs[0]): drop 'max_file_size' entirely and move 'resource_type' out of the signed-params dict in backend/lib/media.py:upload_signature() so the signed param set matches exactly what Cloudinary verifies (timestamp, folder, allowed_formats) -- this is required before the media criterion can pass at all.",
+    "note: two PRE-EXISTING backend tests unrelated to this phase's matrix (tests/test_ai_tools.py::TestGroundedData::test_manager_capacity_and_schedule and ::test_unverified_reference_not_exposed) now fail because the Onion (crop_id=1) crop_reference is legitimately 'verified' as part of this phase's seed data; those tests' fixtures still assume it is a draft. Not an application bug in this phase's scope -- flagging so test_ai_tools.py's assumptions get refreshed separately.",
+    "note: tests/test_ai_tools.py::TestRoleGating::test_farmer_cannot_call_manager_tool failed once under full-suite xdist parallel execution (asyncio event-loop-closed teardown artifact) but passed cleanly both standalone and on a full-suite rerun -- classified as flaky/infra, not a real bug.",
+    "note: when the Cloudinary upload fails, the farmer-facing UI shows no visible error or toast to the user -- the attempt just silently does nothing. Worth a UX pass once the signature bug itself is fixed, since users would otherwise have no idea why their photo never appears.",
+    "note: the acceptance matrix has 8 criteria; 'Uploaded harvest and facility images appear to relevant other roles' was tracked as its own checks[] entry sharing the Cloudinary lifecycle backend test file (same root-cause failure), bringing the total artifact count to 9."
+  ],
+  "retest_needed": true,
+  "notes": [
+    "Backend suite: ran the full tests/ directory (46 tests) against the live uvicorn server on :8001 with real Postgres + real seeded data. Outcome: 42 passed, 2 pre-existing test_ai_tools.py failures unrelated to this phase (seed-data-vs-fixture-assumption drift, see action_items), 1 flaky test_ai_tools.py failure (passed on rerun), 1 genuine new failure (Cloudinary signature bug) reproduced consistently across 3 separate runs.",
+    "Browser checks ran against the public ingress URL (https://farmgrow-dev--13vfdb4h.preview.emergentagent.com) per instructions.",
+    "No MongoDB/other third-party integration in scope beyond Cloudinary (covered above) and the Emergent-managed email/LLM paths, which were out of this phase's acceptance matrix and not re-tested.",
+    "Fixture hygiene: all new backend tests use demo-login sessions (farmer/trader/storage_manager/admin fixtures added to tests/conftest.py) and create only tscheck-prefixed rows (listings, facilities, chambers, bookings, lots) via the API itself; the one real Cloudinary asset created during the (ultimately failing) upload test never persists because the upload itself is rejected by Cloudinary, so there is nothing to clean up provider-side. No seeded/global row was read, modified, or deleted.",
+    "Backend test fixture image: a trivial 1x1 PNG at backend/tests/fixtures/tscheck_pixel.png, used only for the Cloudinary upload reproduction."
+  ]
+}

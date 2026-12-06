@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { CapacityBar, DemoBadge, DistrictSelect, EmptyState, Field, NativeSelect, PageHeader, StatusBadge, ToneBadge } from "@/components/common";
 import { LifeBadge } from "@/pages/Storage";
+import { MediaGallery } from "@/components/MediaGallery";
 import { apiGet, apiPost } from "@/lib/api";
 import { fmtDate, inr, tonne, todayIso } from "@/lib/format";
 import { useAction } from "@/hooks/useAction";
@@ -81,6 +82,7 @@ export function ManagerFacilities() {
             <p className="text-sm text-muted-foreground">{ref.district(f.district_id)} · {f.address} · {inr(f.rate_per_tonne_month)}{t("unit.perTonneMonth")}</p>
             {f.status === "pending" && <p className="mt-2 text-sm text-amber-800">{t("storage.awaiting")}</p>}
             {f.status === "rejected" && <p className="mt-2 text-sm text-red-800">{t("storage.rejectedNote", { note: f.review_note ?? "" })}</p>}
+            <MediaGallery images={f.images} entityType="facility" entityId={f.id} editable label="Facility photos" />
             <div className="mt-3 grid gap-3 md:grid-cols-2">
               {f.chambers.map((c) => (
                 <div key={c.id} className="rounded-lg border p-3" data-testid={`mgr-chamber-${c.id}`}>

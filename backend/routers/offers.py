@@ -8,6 +8,7 @@ from lib.authz import current_member
 from routers.demo import guard_demo
 from lib.db import get_session
 from lib.helpers import crop_name, names_for, not_found, now_utc
+from lib.media import media_for
 from lib.notify import audit, flush_email_queue, notify
 from models.orm import BuyerRequirement, Deal, HarvestListing, Offer, OfferRevision, TraderProfile, User
 from models.schemas import CounterIn, DealOut, OfferIn, OfferOut, RevisionOut
@@ -34,6 +35,7 @@ async def offer_out(s: AsyncSession, o: Offer, me: User, full: bool = True) -> O
     out.revisions = [RevisionOut.model_validate(r) for r in revs] if full else []
     out.latest = RevisionOut.model_validate(revs[-1]) if revs else None
     out.can_respond = o.status in OPEN and o.last_actor_id != me.id
+    out.listing_images = await media_for(s, "listing", o.listing_id)
     return out
 
 

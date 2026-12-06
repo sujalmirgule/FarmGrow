@@ -5,7 +5,7 @@ import json
 import logging
 import os
 
-from emergentintegrations.llm.chat import LlmChat, StreamDone, TextDelta, ToolCallReady, ToolCallStart, UserMessage
+from groq import AsyncGroq
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import StreamingResponse
 from sqlalchemy import delete, select
@@ -20,8 +20,9 @@ from models.schemas import AssistantIn, AssistantMessageOut, DraftStatusIn
 
 router = APIRouter()
 log = logging.getLogger(__name__)
-HISTORY_LIMIT = 16
+HISTORY_LIMIT = 8
 MAX_TOOL_ROUNDS = 6
+GROQ_MODEL = "openai/gpt-oss-20b"
 
 ROLE_FOCUS = {
     "farmer": "crop planning and harvest preparation, finding real buyer requirements and explaining match scores, explaining received offers, "
@@ -115,32 +116,53 @@ async def chat(body: AssistantIn, request: Request, m: User = Depends(current_me
     from datetime import date
     ctx = Ctx(auth=request.headers.get("authorization", ""), role=m.role, today=date.fromisoformat(today_iso()))
     uid = m.id
-    llm = (LlmChat(api_key=os.environ["EMERGENT_LLM_KEY"], session_id=f"fg-{uid}", system_message=system,
-                   initial_messages=[{"role": "system", "content": system}, *history_msgs])
-           .with_model("openai", "gpt-5.4").with_tools(tools_for(m.role), tool_choice="auto"))
+    api_key = os.environ.get("GROQ_API_KEY")
+    if not api_key:
+        raise HTTPException(503, "The assistant is not configured")
+    messages: list[dict] = [{"role": "system", "content": system}, *history_msgs, {"role": "user", "content": body.message}]
 
     async def events():
         reply: list[str] = []
         try:
-            user_msg: UserMessage | None = UserMessage(text=body.message)
-            for _ in range(MAX_TOOL_ROUNDS):
-                pending = []
-                async for ev in llm.stream_message(user_msg):
-                    if isinstance(ev, TextDelta):
-                        reply.append(ev.content)
-                        yield f"data: {json.dumps({'delta': ev.content})}\n\n"
-                    elif isinstance(ev, ToolCallStart):
-                        yield f"data: {json.dumps({'tool': ev.name})}\n\n"
-                    elif isinstance(ev, ToolCallReady):
-                        pending.append(ev.tool_call)
-                    elif isinstance(ev, StreamDone):
+            async with AsyncGroq(api_key=api_key) as client:
+                for _ in range(MAX_TOOL_ROUNDS):
+                    stream = await client.chat.completions.create(
+                        model=os.environ.get("GROQ_MODEL", GROQ_MODEL), messages=messages, tools=tools_for(m.role),
+                        tool_choice="auto", temperature=0.2, max_tokens=650, stream=True,
+                    )
+                    content: list[str] = []
+                    pending: dict[int, dict[str, str]] = {}
+                    async for chunk in stream:
+                        if not chunk.choices:
+                            continue
+                        delta = chunk.choices[0].delta
+                        if delta.content:
+                            content.append(delta.content)
+                            reply.append(delta.content)
+                            yield f"data: {json.dumps({'delta': delta.content})}\n\n"
+                        for call in delta.tool_calls or []:
+                            item = pending.setdefault(call.index, {"id": "", "name": "", "arguments": ""})
+                            if call.id:
+                                item["id"] = call.id
+                            if call.function and call.function.name:
+                                item["name"] = call.function.name
+                            if call.function and call.function.arguments:
+                                item["arguments"] += call.function.arguments
+                    if not pending:
                         break
-                if not pending:
-                    break
-                for tc in pending:
-                    args = tc.arguments if isinstance(tc.arguments, dict) else {}
-                    llm.add_tool_result(tc.id, await dispatch(ctx, tc.name, args))
-                user_msg = None
+                    tool_calls = []
+                    for call in pending.values():
+                        if not call["id"] or not call["name"]:
+                            continue
+                        tool_calls.append({"id": call["id"], "type": "function", "function": {"name": call["name"], "arguments": call["arguments"] or "{}"}})
+                    messages.append({"role": "assistant", "content": "".join(content) or None, "tool_calls": tool_calls})
+                    for call in tool_calls:
+                        try:
+                            args = json.loads(call["function"]["arguments"])
+                        except json.JSONDecodeError:
+                            args = {}
+                        yield f"data: {json.dumps({'tool': call['function']['name']})}\n\n"
+                        messages.append({"role": "tool", "tool_call_id": call["id"], "content": await dispatch(ctx, call["function"]["name"], args)})
             async with SessionLocal() as s2:
                 msg = AssistantMessage(user_id=uid, role="assistant", content="".join(reply).strip() or "—",
                                        meta={"tools": sorted(set(ctx.tools_used)), "drafts": ctx.drafts})
@@ -149,7 +171,8 @@ async def chat(body: AssistantIn, request: Request, m: User = Depends(current_me
                 yield f"data: {json.dumps({'done': True, 'message_id': msg.id})}\n\n"
         except Exception as e:
             log.exception("assistant failed")
-            text = "AI budget exhausted." if "402" in str(e) else "The assistant is unavailable right now. Please try again."
+            text = ("That question needs a larger record summary than the assistant can process right now. "
+                    "Try a narrower question, such as one crop, offer or facility.") if getattr(e, "status_code", None) == 413 else "The assistant is unavailable right now. Please try again."
             yield f"data: {json.dumps({'error': text})}\n\n"
 
     return StreamingResponse(events(), media_type="text/event-stream",

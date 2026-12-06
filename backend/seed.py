@@ -8,6 +8,7 @@ from datetime import date, timedelta
 from sqlalchemy import delete, select
 
 from lib.db import SessionLocal
+from lib.helpers import now_utc
 from models.orm import (
     BuyerRequirement, CollectivePool, Crop, CropReference, District, FarmerProfile, HarvestDeclaration,
     HarvestListing, Market, MarketPrice, PoolContribution, StorageChamber, StorageFacility, TraderProfile, User,
@@ -59,6 +60,28 @@ REFERENCES = {  # crop: (temp_min, temp_max, rh_min, rh_max, life_min_days, life
     "mango": (13, 13, 85, 90, 14, 21, "Mature-green with shoulders developed.", "खांदे भरलेले परिपक्व हिरवे फळ."),
 }
 
+# Values below are used only where an Indian extension/ICAR source provides the stated range.
+# Unsupported crop/variety combinations remain unavailable in the maturity estimator.
+INDIAN_REFERENCES = [
+    {"crop": "onion", "variety": "Bhima Super", "crop_duration_days_min": 100, "crop_duration_days_max": 105,
+     "handling_notes": "Harvest in cooler hours, cure bulbs in shade for 3–7 days, then store in a dry ventilated structure.",
+     "maturity_indicators_en": "Harvest after the cited maturity range; confirm crop readiness in the field before lifting.",
+     "source_name": "ICAR crop advisory and ICAR-DOGR extension guidance", "source_url": "https://www.icar.gov.in/sites/default/files/Circulars/ICAR-En-Kharif-Agro-Advisories-for-Farmers-2025.pdf",
+     "source_citation": "ICAR Kharif Agro-Advisories for Farmers (2025), onion maturity guidance; use as a planning range, not an exact harvest promise.", "reliability": "verified_indian_extension"},
+    {"crop": "onion", "variety": "Bhima Shakti", "crop_duration_days_min": 130, "crop_duration_days_max": 150,
+     "storage_life_days_min": 120, "storage_life_days_max": 180,
+     "handling_notes": "Cure bulbs before storage and use a ventilated structure; monitor sprouting and moisture.",
+     "maturity_indicators_en": "Harvest only after field maturity assessment; the date range is a planning estimate.",
+     "source_name": "ICAR landmark varieties and farmer innovations", "source_url": "https://icar.gov.in/en/landmark-varieties",
+     "source_citation": "ICAR landmark varieties and cited farmer-storage guidance for Bhima varieties; storage duration depends on curing and local conditions.", "reliability": "verified_indian_extension"},
+    {"crop": "potato", "variety": "Kufri Chipsona-3", "storage_temp_c_min": 10, "storage_temp_c_max": 12,
+     "storage_rh_min": 85, "storage_rh_max": 90, "storage_life_days_min": 150, "storage_life_days_max": 180,
+     "handling_notes": "Allow harvest injuries to heal in shade before cold storage; monitor for rot and physical damage.",
+     "maturity_indicators_en": "No verified Maharashtra-specific sowing-to-maturity range is supplied in this reference entry.",
+     "source_name": "ICAR AICRP Potato storage research", "source_url": "https://www.icar.gov.in/sites/default/files/Circulars/Aicrpshort.pdf",
+     "source_citation": "ICAR AICRP short report on processing potato storage; conditions apply to the cited processing variety and are not a universal expiry guarantee.", "reliability": "verified_indian_extension"},
+]
+
 
 async def seed_reference(s) -> None:
     if not (await s.execute(select(District.id).limit(1))).first():
@@ -77,6 +100,14 @@ async def seed_reference(s) -> None:
                                 storage_rh_max=rmax, storage_life_days_min=lmin, storage_life_days_max=lmax,
                                 maturity_indicators_en=men, maturity_indicators_mr=mmr, source_name=HB66[0],
                                 source_url=HB66[1], source_citation=HB66[2], status="draft", version=1))
+    for item in INDIAN_REFERENCES:
+        values = dict(item)
+        crop_id = cmap[values.pop("crop")]
+        variety = values.get("variety")
+        exists = (await s.execute(select(CropReference.id).where(CropReference.crop_id == crop_id,
+            CropReference.variety == variety, CropReference.source_name == values["source_name"]))).first()
+        if not exists:
+            s.add(CropReference(crop_id=crop_id, status="verified", version=1, verified_at=now_utc(), last_reviewed_at=date.today(), **values))
     await s.commit()
 
 

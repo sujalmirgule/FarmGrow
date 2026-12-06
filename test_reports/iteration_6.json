@@ -1,0 +1,87 @@
+{
+  "iteration": 6,
+  "mode": "generate",
+  "summary": "Phase 6 no-provider GST verification boundary: 8 backend test files (17 test functions) + 1 browser check covering all 8 acceptance-matrix criteria. All passed. Pre-existing, unrelated assistant/Groq test failures observed in the full suite (out of scope for this phase) are reported separately below and not counted against this iteration.",
+  "passed": 9,
+  "failed": 0,
+  "bugs": [],
+  "action_items": [
+    {
+      "type": "note",
+      "severity": "low",
+      "description": "Browser coverage of the trader-initiated GSTIN correction/retry MUTATION flows (criteria 'GSTIN correction is available' and 'no-provider retry is rate-limited') was not attempted in the UI: the only trader session reachable through the app (demo shortcut) resolves to the seeded demo_trader_1, a legacy manually-verified exception that other criteria (and fixture discipline) require stay untouched. Confirmed via code read that the demo profile page writes directly to that same seeded TraderProfile row (is_demo=True, same id) - there is no sandboxing despite the 'changes stay inside demo data' UI copy. These two criteria are instead fully exercised over real HTTP against isolated tscheck- trader fixtures created directly in Postgres (not mocked) with a correctly-signed demo-style JWT, per backend/tests/_gstin_fixtures.py. No test credentials exist for a fresh, non-seed trader to sign up through Clerk, so pure-UI coverage of this specific mutation isn't possible without either compromising seed data or adding a dev-only backdoor route (neither of which this agent will do)."
+    },
+    {
+      "type": "note",
+      "severity": "low",
+      "description": "Pre-existing failures observed in the full backend suite, unrelated to the GST verification boundary and outside this iteration's acceptance matrix: tests/test_ai_tools.py (3 failures) and tests/test_tscheck_assistant_grounded_responses.py (3 failures) - all 'assistant unavailable' / Groq-related. Not modified or investigated further here; flagging for visibility only."
+    }
+  ],
+  "retest_needed": false,
+  "checks": [
+    {
+      "criterion": "GSTIN format and checksum validation are deterministic",
+      "name": "test_tscheck_gstin_checksum_validation.py",
+      "lane": "backend",
+      "status": "passed",
+      "evidence": "PUT /me/trader/gstin valid checksum (27AAPFU0939F1ZV) -> 200, trader_gstin_format_valid=true, trader_verification='pending'; malformed 15-char GSTIN -> 200, format_valid=false, 'invalid'; right-shape-wrong-checksum (27AAPFU0939F1ZA) -> 200, format_valid=false, 'invalid'. lib.gstin.is_valid_gstin() confirmed deterministic via direct call: True/False/False respectively."
+    },
+    {
+      "criterion": "Trader verification state is persisted honestly without a provider",
+      "name": "test_tscheck_gstin_verification_persisted.py",
+      "lane": "backend",
+      "status": "passed",
+      "evidence": "PUT then GET /me on an isolated tscheck- trader: valid GSTIN persists gstin, format_valid=true, status='pending', checked_at set, re-fetched via separate GET confirms DB persistence (not just echo); invalid GSTIN persists status='invalid'. Neither path ever returns 'verified' or 'inactive'."
+    },
+    {
+      "criterion": "No-provider retry is safe and rate-limited",
+      "name": "test_tscheck_gstin_retry_rate_limited.py",
+      "lane": "backend",
+      "status": "passed",
+      "evidence": "POST /me/trader/gstin/retry on a valid-GSTIN tscheck- trader (checked_at backdated 61s to clear the window) -> 200, trader_verification='unable_to_verify', provider='not_configured', checked_at set, truthful note containing 'not'+'verified'. Immediate second retry -> 429 'Please wait one minute before retrying verification'."
+    },
+    {
+      "criterion": "GSTIN correction is available to the trader",
+      "name": "test_tscheck_gstin_correction_resets_pending.py",
+      "lane": "backend",
+      "status": "passed",
+      "evidence": "PUT invalid GSTIN -> 200, status='invalid' with a correction-guiding note; PUT corrected valid-checksum GSTIN on same trader -> 200, status='pending' (never 'verified')."
+    },
+    {
+      "criterion": "GST verification endpoints enforce authentication and role boundaries",
+      "name": "test_tscheck_gstin_endpoints_authz.py",
+      "lane": "backend",
+      "status": "passed",
+      "evidence": "No-auth PUT/POST -> 401/401. Demo farmer session PUT/retry -> 403/403. Demo storage_manager session PUT/retry -> 403/403. Own tscheck- trader session PUT -> 200 (can affect own profile)."
+    },
+    {
+      "criterion": "Legacy/manual exceptions are not mislabeled as API verification",
+      "name": "test_tscheck_legacy_trader_not_mislabeled.py + trader-profile-shows-legacy-exception-disclosure",
+      "lane": "backend",
+      "status": "passed",
+      "evidence": "GET /me as seeded demo trader (demo_trader_1, read-only) -> trader_verification='verified', trader_verification_provider=null, trader_verification_checked_at=null (no API ever produced this result)."
+    },
+    {
+      "criterion": "Legacy/manual exceptions are not mislabeled as API verification (UI)",
+      "name": "trader-profile-shows-legacy-exception-disclosure",
+      "lane": "browser",
+      "status": "passed",
+      "evidence": "Demo trader -> /app/profile: badge 'Verified', note reads 'Verified through an administrative exception; no GST provider result is recorded.' (no 'pending' wording, no provider claim). Screenshot captured; read-only, no field submitted."
+    },
+    {
+      "criterion": "Existing operational gates remain safe",
+      "name": "test_tscheck_trader_verification_gates_posting.py",
+      "lane": "backend",
+      "status": "passed",
+      "evidence": "Isolated pending tscheck- trader POST /requirements -> 403. Seeded legacy-verified demo trader POST /requirements (new tscheck-gate-legacy child row, seed row itself untouched) -> 200, status='open'."
+    },
+    {
+      "criterion": "No external GST lookup is simulated",
+      "name": "test_tscheck_no_external_gst_provider_called.py",
+      "lane": "backend",
+      "status": "passed",
+      "evidence": "No GST*PROVIDER*/GSTIN_PROVIDER_API_KEY/GSP_API_KEY env vars present. POST retry on valid-GSTIN tscheck- trader completes in <2s with provider='not_configured', status='unable_to_verify' - consistent with a local DB write, not a registry round-trip."
+    }
+  ],
+  "fixture_hygiene": "All tscheck- fixture users/trader_profiles created via backend/tests/_gstin_fixtures.py (direct Postgres insert + demo-style JWT, no mocking) were deleted in test teardown; verified 0 leftover tscheck_gstin_* users after the run. Seeded demo_trader_1 confirmed unchanged (gstin=null, verification_status='verified', verification_provider=null) after the full run."
+}

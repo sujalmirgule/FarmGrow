@@ -82,7 +82,7 @@ function OnboardingForm() {
           </>}
           {role === "trader" && <>
             <Field label={t("onboarding.business")}><Input required value={f.business_name} onChange={set("business_name")} data-testid="onboarding-business-input" /></Field>
-            <Field label={`${t("onboarding.gstin")} (${t("common.optional")})`}><Input value={f.gstin} maxLength={15} onChange={set("gstin")} data-testid="onboarding-gstin-input" /></Field>
+            <Field label={t("onboarding.gstin")}><Input required value={f.gstin} maxLength={15} onChange={(event) => setF({ ...f, gstin: event.target.value.toUpperCase() })} data-testid="onboarding-gstin-input" /></Field>
             <Field label={`${t("onboarding.apmc")} (${t("common.optional")})`}><Input value={f.apmc_license_no} onChange={set("apmc_license_no")} data-testid="onboarding-apmc-input" /></Field>
             <Field label={x("businessType")}>
               <NativeSelect value={f.business_type} onChange={set("business_type")} data-testid="onboarding-business-type-select">

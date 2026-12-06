@@ -22,8 +22,9 @@ from lib.calc import sell_vs_store
 from models.schemas import OfferIn, RequirementIn, SellStoreIn
 
 INSPECTION_EVERY_DAYS = 7  # same interval the daily job uses for inspection_due alerts
-MAX_ITEMS = 25
-MAX_CHARS = 14000
+# Keeps sequential tool rounds comfortably below Groq's current 8k TPM tier once prompt, history and output are included.
+MAX_ITEMS = 12
+MAX_CHARS = 3500
 UUID = re.compile(r"^[0-9a-fA-F-]{8,40}$")
 
 

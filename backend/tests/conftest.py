@@ -45,3 +45,30 @@ async def aclient():
 
 
 # --- app-specific fixtures below this line ---
+
+def demo_login(role: str) -> dict:
+    """Fresh demo session header for a given role. Returns {"Authorization": "Demo <token>"}."""
+    with httpx.Client(base_url=API_URL, timeout=30.0) as c:
+        r = c.post("/demo/login", json={"role": role})
+        assert r.status_code == 200, r.text
+        return {"Authorization": f"Demo {r.json()['token']}"}
+
+
+@pytest.fixture
+def farmer_headers():
+    return demo_login("farmer")
+
+
+@pytest.fixture
+def trader_headers():
+    return demo_login("trader")
+
+
+@pytest.fixture
+def manager_headers():
+    return demo_login("storage_manager")
+
+
+@pytest.fixture
+def admin_headers():
+    return demo_login("admin")

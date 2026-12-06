@@ -28,7 +28,7 @@ const en = {
     committed: "Committed", declined: "Declined", forming: "Forming", target_reached: "Target reached",
     buyer_confirmed: "Buyer confirmed", requested: "Requested", approved: "Approved", verified: "Verified",
     in_storage: "In storage", partially_released: "Partly released", released: "Released", suspended: "Suspended",
-    draft: "Draft — needs verification", retired: "Retired",
+    draft: "Draft — needs verification", retired: "Retired", invalid: "Invalid", inactive: "Inactive", unable_to_verify: "Unable to verify",
   },
   landing: {
     eyebrow: "Maharashtra · मराठी / English",

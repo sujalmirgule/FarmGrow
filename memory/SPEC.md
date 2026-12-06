@@ -1,7 +1,19 @@
 # FarmGrow — living spec
 
 Maharashtra harvest-coordination marketplace (English + Marathi). FastAPI + PostgreSQL (SQLAlchemy async,
-Alembic migrations in backend/alembic) + React/TS/Vite/Tailwind/shadcn. All endpoints under /api.
+Alembic migrations in backend/alembic; PostgreSQL is supervised in preview) + React/TS/Vite/Tailwind/shadcn. All endpoints under /api.
+
+## Public website (Phase 1)
+- `/` is an editorial, responsive FarmGrow public site. It retains real Clerk sign-up/sign-in links, existing language and public-price integrations, and isolated role demo sessions for farmer, trader and cold-storage manager.
+- The Voice AI area is explicitly a visual, non-submitting concept preview; the existing in-app assistant remains the current functional assistant.
+
+## Evidence and reminders (Phase 4)
+- Crop guidance and maturity estimates only use `verified` crop-reference records. Each version keeps crop/variety, citation, handling notes, reliability label and last-reviewed date; crops without a supported verified Indian-extension source return an explicit unavailable result.
+- The daily Asia/Kolkata cron sends T-30, T-7, T-2 and harvest-day reminders, records storage review/release alerts, and notifies both facility manager and booking requester. A storage-window alert is an inspection recommendation, never an automatic spoilage decision. Admins can simulate the same persisted job through `/api/admin/jobs/test-daily`.
+
+## Trader GSTIN verification boundary (Phase 6)
+- Trader onboarding requires a GSTIN and validates its India GSTIN structure/checksum. A valid checksum remains `pending`; it is never treated as registration verification.
+- No authorized GST provider is configured. The rate-limited retry endpoint records an `unable_to_verify` exception with provider-neutral metadata and informs admins only for exceptions. A future authorized GSP/ASP must replace this boundary before any automatic `verified` or `inactive` state is produced.
 
 ## Roles & access
 - farmer, trader (must be admin-verified before posting requirements / sending offers), storage_manager, admin.
@@ -34,7 +46,7 @@ market_prices (source-labelled), notifications, assistant_messages.
 requirements, collective pool, offers/negotiations, booking request, notifications), idempotent.
 
 ## AI assistant (routers/assistant.py + lib/ai_tools.py)
-- POST /api/assistant/chat (SSE: delta / tool / done{message_id} / error), gpt-5.4 via Emergent LLM key with function calling.
+- Persistent floating text assistant for farmers, traders and storage managers; POST `/api/assistant/chat` streams SSE (`delta` / `tool` / `done{message_id}` / `error`) through Groq `openai/gpt-oss-20b` using `GROQ_API_KEY`. Voice is intentionally disabled; users have a Marathi/English text fallback at all times.
 - Role-specific read-only tools (farmer / trader / storage_manager; admin has none). Each tool calls FarmGrow's own REST API
   in-process with the caller's Authorization header → same RBAC, ownership and demo/real isolation as the UI.
 - Deterministic server-side numbers: sell vs store, pool supply (committed vs interested vs remaining), requirement coverage,
@@ -42,8 +54,8 @@ requirements, collective pool, offers/negotiations, booking request, notificatio
 - Draft tools (draft_buyer_requirement, draft_offer) only validate and return a draft → UI card → user presses Confirm →
   normal POST /requirements or /offers; PATCH /api/assistant/messages/{id}/drafts/{idx} records submitted/discarded.
 - assistant_messages.meta = {tools: [...], drafts: [...]}.
-- Crop references: only status=verified are used. All 9 seeded USDA-HB66 references are intentionally still DRAFT
-  (owner decision) → AI and storage alerts report "no verified reference".
+- Crop references: only `status=verified` entries are used. Cited Indian-extension records are seeded for the supported
+  Onion/Bhima Super, Onion/Bhima Shakti and Potato/Kufri Chipsona-3 cases; unsupported crop/variety questions must return unavailable.
 - Temperatures/RH are manual entries (no sensors). reading_out_of_range alerts compare against the chamber setpoint.
 - Tests: tests/test_ai_tools.py (20 deterministic), tests/ai_scenarios.py (live LLM scenario runner).
 - Demo storage activity seeded via API: python seed_storage_demo.py (idempotent).
