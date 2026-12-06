@@ -1,7 +1,8 @@
 # FarmGrow — living spec
 
 Maharashtra harvest-coordination marketplace (English + Marathi). FastAPI + PostgreSQL (SQLAlchemy async,
-Alembic migrations in backend/alembic) + React/TS/Vite/Tailwind/shadcn. All endpoints under /api.
+Alembic migrations in backend/alembic) + React/TS/Vite/Tailwind/shadcn. All endpoints under /api. The secure
+`DATABASE_URL` may use a standard `postgres://` or `postgresql://` scheme, including `sslmode` and `channel_binding`; backend/lib/db.py normalizes it to asyncpg-compatible settings.
 
 ## Roles & access
 - farmer, trader (must be admin-verified before posting requirements / sending offers), storage_manager, admin.
