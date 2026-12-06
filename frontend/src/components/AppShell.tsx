@@ -97,7 +97,8 @@ function DemoControls() {
   const nav = useNavigate();
   const current = demoSession()?.role;
   const switchTo = async (r: Role) => {
-    try { await startDemo(r); nav("/app", { replace: true }); } catch { toast.error(t("errors.generic")); }
+    // Full reload: guarantees no component or cache keeps the previous role's data.
+    try { await startDemo(r); window.location.assign("/app"); } catch { toast.error(t("errors.generic")); }
   };
   return (
     <DropdownMenu>

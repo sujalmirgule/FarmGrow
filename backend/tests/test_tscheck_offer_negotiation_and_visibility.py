@@ -21,20 +21,17 @@ def test_offer_visible_to_both_farmer_and_trader():
     farmer_token = demo_login("farmer")
     trader_token = demo_login("trader")
 
-    reqs = httpx.get(api_url("/requirements"), headers=auth(farmer_token), timeout=30).json()
-    onion_reqs = [r for r in reqs if r["crop_id"] == 1 and r["status"] == "open"]
-    assert onion_reqs, "expected the Kisan Agro Traders onion requirement"
-    requirement = onion_reqs[0]
-
     me_trader = httpx.get(api_url("/me"), headers=auth(trader_token), timeout=30).json()
-    assert requirement["trader_id"] == me_trader["id"], (
-        "fixture assumption: demo trader login must be the onion requirement owner"
-    )
 
-    mine = httpx.get(api_url("/listings/mine"), headers=auth(farmer_token), timeout=30).json()
-    onion_listings = [l for l in mine if l["crop_id"] == 1 and l["status"] == "active"]
-    assert onion_listings, "fixture assumption: Ramesh must already have an active onion listing"
-    listing_id = onion_listings[0]["id"]
+    reqs = httpx.get(api_url("/requirements"), headers=auth(farmer_token), timeout=30).json()
+    trader_reqs = [r for r in reqs if r["status"] == "open" and r["trader_id"] == me_trader["id"]]
+    assert trader_reqs, "expected at least one open requirement owned by the demo trader"
+    requirement = trader_reqs[0]
+
+    # Fresh listing for the requirement's crop guarantees no pre-existing open negotiation
+    # with this trader (the seeded onion listing already has one, by design - see seed_facts).
+    listing = _create_fresh_listing(farmer_token, crop_id=requirement["crop_id"], district_id=requirement["delivery_district_id"])
+    listing_id = listing["id"]
 
     offer_payload = {
         "listing_id": listing_id,
@@ -52,6 +49,10 @@ def test_offer_visible_to_both_farmer_and_trader():
 
     trader_offers = httpx.get(api_url("/offers"), headers=auth(trader_token), timeout=30).json()
     assert any(o["id"] == offer_id for o in trader_offers), "trader must see the farmer's offer"
+
+    # Cleanup: withdraw so a later rerun doesn't hit "open negotiation already exists".
+    httpx.post(api_url(f"/offers/{offer_id}/withdraw"), headers=auth(farmer_token), timeout=30)
+    httpx.post(api_url(f"/listings/{listing_id}/withdraw"), headers=auth(farmer_token), timeout=30)
 
 
 def _create_fresh_listing(farmer_token: str, crop_id: int, district_id: int) -> dict:
@@ -92,6 +93,9 @@ def test_trader_can_offer_on_farmers_listing():
 
     trader_offers = httpx.get(api_url("/offers"), headers=auth(trader_token), timeout=30).json()
     assert any(o["id"] == offer["id"] for o in trader_offers)
+
+    httpx.post(api_url(f"/offers/{offer['id']}/withdraw"), headers=auth(trader_token), timeout=30)
+    httpx.post(api_url(f"/listings/{listing['id']}/withdraw"), headers=auth(farmer_token), timeout=30)
 
 
 def test_negotiation_counter_adds_revision_and_accept_changes_status():

@@ -28,7 +28,15 @@ def test_farmer_creates_listing_and_offers_on_requirement_with_no_existing_listi
     requirement = potato_reqs[0]
 
     # Confirm farmer currently has no active listing for potato (crop_id 3) - matches the
-    # customer-reported empty-dropdown scenario.
+    # customer-reported empty-dropdown scenario. Residue from a previous tscheck run of this
+    # same test is withdrawn first so the check stays rerun-safe without touching seed data.
+    mine = httpx.get(api_url("/listings/mine"), headers=auth(farmer_token), timeout=30).json()
+    potato_listings = [l for l in mine if l["crop_id"] == 3 and l["status"] == "active"]
+    for stale in potato_listings:
+        assert stale.get("variety") == "tscheck-potato", (
+            "fixture assumption violated: farmer already has a non-tscheck active potato listing"
+        )
+        httpx.post(api_url(f"/listings/{stale['id']}/withdraw"), headers=auth(farmer_token), timeout=30)
     mine = httpx.get(api_url("/listings/mine"), headers=auth(farmer_token), timeout=30).json()
     potato_listings = [l for l in mine if l["crop_id"] == 3 and l["status"] == "active"]
     assert not potato_listings, "fixture assumption violated: farmer already has an active potato listing"
@@ -71,6 +79,9 @@ def test_farmer_creates_listing_and_offers_on_requirement_with_no_existing_listi
     # Offer visible to the farmer immediately.
     mine_offers = httpx.get(api_url("/offers"), headers=auth(farmer_token), timeout=30).json()
     assert any(o["id"] == offer_id for o in mine_offers)
+
+    # Cleanup: withdraw the tscheck listing so a later rerun starts from "no active listing" again.
+    httpx.post(api_url(f"/listings/{listing_id}/withdraw"), headers=auth(farmer_token), timeout=30)
 
 
 def test_farmer_offer_rejected_when_listing_does_not_exist():

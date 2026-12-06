@@ -19,7 +19,26 @@ export interface Me {
 }
 
 export interface DemoLogin { token: string; role: Role; full_name: string | null }
-export interface AssistantMessage { id: string; role: "user" | "assistant"; content: string; created_at: string }
+export interface AssistantDraft {
+  kind: "requirement" | "offer";
+  payload: Record<string, string | number | boolean | null>;
+  summary: string[];
+  status: "pending" | "submitted" | "discarded";
+  result_id: string | null;
+}
+export interface AssistantMeta { tools: string[]; drafts: AssistantDraft[] }
+export interface AssistantMessage { id: string; role: "user" | "assistant"; content: string; created_at: string; meta: AssistantMeta | null }
+
+export interface SellStoreIn {
+  qty_qtl: number; price_now_per_qtl: number; assumed_future_price_per_qtl: number; storage_months: number;
+  storage_rate_per_qtl_month?: number | null; storage_rate_per_tonne_month?: number | null;
+  transport_cost: number; handling_cost: number; wastage_pct: number;
+}
+export interface SellStoreOut {
+  inputs: SellStoreIn; sell_now_gross: number; sell_now_net: number; stored_qty_after_wastage_qtl: number; wastage_qty_qtl: number;
+  store_gross: number; storage_cost: number; store_net: number; difference: number; breakeven_future_price_per_qtl: number | null;
+  verdict: "store_estimated_better" | "sell_now_estimated_better" | "equal"; labels: string[];
+}
 
 export interface District { id: number; code: string; name_en: string; name_mr: string }
 export interface Market { id: number; name_en: string; name_mr: string; district_id: number }

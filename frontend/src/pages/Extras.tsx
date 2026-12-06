@@ -1,18 +1,19 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
+import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Bot, Send, Trash2, TriangleAlert, User as UserIcon } from "lucide-react";
+import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Bot, Check, Database, FileCheck2, Loader2, Send, Trash2, TriangleAlert, User as UserIcon, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { DemoBadge, Field, PageHeader, ToneBadge } from "@/components/common";
-import { apiDelete, apiGet, apiPatch, apiStream, errorMessage } from "@/lib/api";
+import { apiDelete, apiGet, apiPatch, apiPost, apiStream, errorMessage } from "@/lib/api";
 import { inr } from "@/lib/format";
 import { useAction } from "@/hooks/useAction";
 import { useMe, useReference } from "@/hooks/useData";
 import { cn } from "@/lib/utils";
-import type { AssistantMessage, Me } from "@/types/api";
+import type { AssistantDraft, AssistantMessage, Me, Offer, Requirement, SellStoreIn, SellStoreOut } from "@/types/api";
 
 /* ------------------------------------------------------------------ Sell vs Store */
 const SS_DEFAULT = { qty: "50", now: "1800", later: "2300", months: "3", rate: "45", transport: "4000", handling: "1500", wastage: "8" };
@@ -21,18 +22,20 @@ export function SellVsStore() {
   const { t } = useTranslation();
   const [v, setV] = useState(SS_DEFAULT);
   const n = (k: keyof typeof v) => Math.max(0, Number(v[k]) || 0);
-  const r = useMemo(() => {
-    const qty = n("qty"), wastage = Math.min(n("wastage"), 100);
-    const sellGross = qty * n("now");
-    const sellNet = sellGross - n("transport");
-    const keptQty = qty * (1 - wastage / 100);
-    const storeGross = keptQty * n("later");
-    const storageCost = qty * n("rate") * n("months");
-    const storeNet = storeGross - storageCost - n("transport") - n("handling");
-    const breakeven = keptQty > 0 ? (sellNet + storageCost + n("transport") + n("handling")) / keptQty : 0;
-    return { sellGross, sellNet, storeGross, storageCost, storeNet, lost: qty - keptQty, diff: storeNet - sellNet, breakeven };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [v]);
+  // Deterministic backend calculator (same one the AI assistant uses). Debounced so typing doesn't spam the API.
+  const [debounced, setDebounced] = useState(v);
+  useEffect(() => { const h = setTimeout(() => setDebounced(v), 250); return () => clearTimeout(h); }, [v]);
+  const body: SellStoreIn = {
+    qty_qtl: Math.max(0.01, Number(debounced.qty) || 0), price_now_per_qtl: Number(debounced.now) || 0,
+    assumed_future_price_per_qtl: Number(debounced.later) || 0, storage_months: Math.min(24, Number(debounced.months) || 0),
+    storage_rate_per_qtl_month: Number(debounced.rate) || 0, transport_cost: Number(debounced.transport) || 0,
+    handling_cost: Number(debounced.handling) || 0, wastage_pct: Math.min(100, Number(debounced.wastage) || 0),
+  };
+  const calc = useQuery({ queryKey: ["calc", "sell-vs-store", body], queryFn: () => apiPost<SellStoreOut>("/calc/sell-vs-store", body), placeholderData: keepPreviousData });
+  const c = calc.data;
+  const r = { sellGross: c?.sell_now_gross ?? 0, sellNet: c?.sell_now_net ?? 0, storageCost: c?.storage_cost ?? 0, storeNet: c?.store_net ?? 0,
+    lost: c?.wastage_qty_qtl ?? 0, diff: c?.difference ?? 0, breakeven: c?.breakeven_future_price_per_qtl ?? 0 };
+  void n;
   const field = (k: keyof typeof v, label: string, max?: number) => (
     <Field label={label}>
       <Input type="number" min="0" max={max} step="any" value={v[k]} onChange={(e) => setV({ ...v, [k]: e.target.value })} data-testid={`ss-${k}-input`} />
@@ -72,6 +75,7 @@ export function SellVsStore() {
           </div>
           <div className="rounded-xl border bg-card p-4 text-sm" data-testid="ss-breakeven">
             {t("x.breakeven")}: <span className="font-semibold tabular-nums">{inr(r.breakeven)}{t("unit.perQtl")}</span>
+            {calc.isError && <div className="mt-1 text-xs text-destructive" data-testid="ss-error">{t("x.calcError")}</div>}
           </div>
           <p className="text-xs text-muted-foreground">{t("common.disclaimer")}</p>
         </div>
@@ -98,22 +102,84 @@ function Md({ text }: { text: string }) {
   );
 }
 
+const humanTool = (n: string) => n.replace(/^(get|find|match|calculate)_/, "").replaceAll("_", " ");
+
+function DraftCard({ msgId, idx, d }: { msgId: string; idx: number; d: AssistantDraft }) {
+  const { t } = useTranslation();
+  const ref = useReference();
+  const qc = useQueryClient();
+  const [busy, setBusy] = useState(false);
+  const p = d.payload;
+  const num = (k: string) => (typeof p[k] === "number" ? (p[k] as number) : null);
+  const rows: [string, string][] = d.kind === "requirement"
+    ? [[t("common.crop"), `${ref.crop(num("crop_id") ?? undefined)}${p.variety ? ` · ${p.variety}` : ""}${p.grade ? ` · ${p.grade}` : ""}`],
+       [t("common.qtyKg"), `${num("required_qty_kg")?.toLocaleString("en-IN")} kg`],
+       [t("common.pricePerQtl"), num("target_price_per_qtl") ? inr(num("target_price_per_qtl")!) : "—"],
+       [t("common.district"), ref.district(num("delivery_district_id") ?? undefined)],
+       ["📅", `${p.delivery_from} → ${p.delivery_to}`], ...(p.allow_collective ? [["👥", "Collective supply allowed"] as [string, string]] : [])]
+    : [[t("common.qtyKg"), `${num("qty_kg")?.toLocaleString("en-IN")} kg`], [t("common.pricePerQtl"), inr(num("price_per_qtl") ?? 0)],
+       ...(p.delivery_date ? [["📅", String(p.delivery_date)] as [string, string]] : []), ...(p.message ? [["✉", String(p.message)] as [string, string]] : [])];
+
+  const mark = (status: "submitted" | "discarded", result_id?: string) =>
+    apiPatch(`/assistant/messages/${msgId}/drafts/${idx}`, { status, result_id: result_id ?? null });
+  const confirm = async () => {
+    setBusy(true);
+    try {
+      const res = d.kind === "requirement" ? await apiPost<Requirement>("/requirements", p) : await apiPost<Offer>("/offers", p);
+      await mark("submitted", res.id);
+      toast.success(t("x.submitted"));
+      await qc.invalidateQueries();
+    } catch (e) { toast.error(errorMessage(e)); } finally { setBusy(false); }
+  };
+  const discard = async () => {
+    setBusy(true);
+    try { await mark("discarded"); await qc.invalidateQueries({ queryKey: ["assistant"] }); } catch (e) { toast.error(errorMessage(e)); } finally { setBusy(false); }
+  };
+  const link = d.result_id ? (d.kind === "requirement" ? "/app/requirements" : `/app/offers/${d.result_id}`) : null;
+  return (
+    <div className="mt-3 rounded-xl border border-[#F59E0B]/50 bg-white p-3 text-sm text-foreground" data-testid={`assistant-draft-${idx}`}>
+      <div className="mb-2 flex items-center gap-2 font-semibold"><FileCheck2 className="size-4 text-[#B45309]" />
+        {d.kind === "requirement" ? t("x.draftTitleRequirement") : t("x.draftTitleOffer")}</div>
+      <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
+        {rows.map(([k, v], i) => <Fragment key={i}><dt className="text-muted-foreground">{k}</dt><dd className="font-medium">{v}</dd></Fragment>)}
+      </dl>
+      {d.status === "pending" ? (
+        <>
+          <p className="mt-2 text-xs text-muted-foreground">{t("x.draftNote")}</p>
+          <div className="mt-2 flex gap-2">
+            <Button size="sm" onClick={() => void confirm()} disabled={busy} data-testid={`assistant-draft-confirm-${idx}`}>
+              {busy ? <Loader2 className="size-4 animate-spin" /> : <Check className="size-4" />}{t("x.confirmSubmit")}</Button>
+            <Button size="sm" variant="outline" onClick={() => void discard()} disabled={busy} data-testid={`assistant-draft-discard-${idx}`}><X className="size-4" />{t("x.discard")}</Button>
+          </div>
+        </>
+      ) : (
+        <div className="mt-2 flex items-center gap-2 text-xs" data-testid={`assistant-draft-status-${idx}`}>
+          <ToneBadge tone={d.status === "submitted" ? "green" : "gray"}>{d.status === "submitted" ? t("x.submitted") : t("x.discarded")}</ToneBadge>
+          {link && <Link to={link} className="font-medium text-primary hover:underline" data-testid={`assistant-draft-link-${idx}`}>{t("x.viewItem")}</Link>}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function Assistant() {
   const { t } = useTranslation();
   const qc = useQueryClient();
+  const role = useMe().data?.role;
   const hist = useQuery({ queryKey: ["assistant"], queryFn: () => apiGet<AssistantMessage[]>("/assistant/messages") });
-  const [live, setLive] = useState<{ q: string; a: string } | null>(null);
+  const [live, setLive] = useState<{ q: string; a: string; tools: string[] } | null>(null);
   const [text, setText] = useState("");
   const end = useRef<HTMLDivElement>(null);
   useEffect(() => { end.current?.scrollIntoView({ behavior: "smooth" }); }, [hist.data, live]);
 
-  const send = async () => {
-    const q = text.trim();
+  const send = async (override?: string) => {
+    const q = (override ?? text).trim();
     if (!q || live) return;
-    setText(""); setLive({ q, a: "" });
+    setText(""); setLive({ q, a: "", tools: [] });
     try {
       await apiStream("/assistant/chat", { message: q }, (e) => {
         if (typeof e.delta === "string") setLive((l) => (l ? { ...l, a: l.a + (e.delta as string) } : l));
+        if (typeof e.tool === "string") setLive((l) => (l ? { ...l, tools: [...l.tools, e.tool as string] } : l));
         if (typeof e.error === "string") toast.error(e.error);
       });
     } catch (e) { toast.error(errorMessage(e)); }
@@ -121,7 +187,9 @@ export function Assistant() {
     setLive(null);
   };
   const clear = useAction(() => apiDelete("/assistant/messages"));
-  const msgs = [...(hist.data ?? []), ...(live ? [{ id: "live-q", role: "user", content: live.q }, { id: "live-a", role: "assistant", content: live.a || t("x.thinking") }] : [])];
+  const suggestions = role === "trader" ? ["aiSuggestT1", "aiSuggestT2", "aiSuggestT3"] : role === "storage_manager" ? ["aiSuggestM1", "aiSuggestM2", "aiSuggestM3"] : ["aiSuggest1", "aiSuggest2", "aiSuggest3"];
+  type Row = { id: string; role: string; content: string; meta?: AssistantMessage["meta"]; liveTools?: string[] };
+  const msgs: Row[] = [...(hist.data ?? []), ...(live ? [{ id: "live-q", role: "user", content: live.q }, { id: "live-a", role: "assistant", content: live.a, liveTools: live.tools }] : [])];
 
   return (
     <div className="flex h-[calc(100dvh-8rem)] flex-col">
@@ -129,15 +197,38 @@ export function Assistant() {
         action={<Button variant="outline" onClick={() => clear.mutate(undefined)} disabled={!hist.data?.length || !!live} data-testid="assistant-clear-button"><Trash2 className="size-4" />{t("x.clear")}</Button>} />
       <div className="mb-3 rounded-lg bg-[#E0F2FE] px-3 py-2 text-xs text-[#0C4A6E]" data-testid="assistant-rules-note">{t("x.aiRule")}</div>
       <div className="flex-1 space-y-3 overflow-y-auto rounded-xl border bg-card p-4" data-testid="assistant-messages">
-        {msgs.length === 0 && <p className="text-sm text-muted-foreground" data-testid="assistant-empty">{t("x.aiEmpty")}</p>}
-        {msgs.map((m) => (
-          <div key={m.id} className={cn("flex gap-2", m.role === "user" && "flex-row-reverse")} data-testid={`assistant-msg-${m.role}`}>
-            <span className={cn("grid size-8 shrink-0 place-items-center rounded-full", m.role === "user" ? "bg-primary text-primary-foreground" : "bg-[#DCFCE7] text-[#14532D]")}>
-              {m.role === "user" ? <UserIcon className="size-4" /> : <Bot className="size-4" />}
-            </span>
-            <div className={cn("max-w-[80%] rounded-2xl px-4 py-2.5 text-sm leading-relaxed", m.role === "user" ? "bg-primary text-primary-foreground" : "bg-muted")}><Md text={m.content} /></div>
+        {msgs.length === 0 && (
+          <div data-testid="assistant-empty">
+            <p className="text-sm text-muted-foreground">{t("x.aiEmpty")}</p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              {suggestions.map((k) => (
+                <button key={k} type="button" onClick={() => void send(t(`x.${k}`))} data-testid={`assistant-suggestion-${k}`}
+                  className="rounded-full border bg-background px-3 py-1.5 text-sm transition-colors hover:border-primary hover:bg-[#F0F5EE]">{t(`x.${k}`)}</button>
+              ))}
+            </div>
           </div>
-        ))}
+        )}
+        {msgs.map((m) => {
+          const tools = m.liveTools ?? m.meta?.tools ?? [];
+          const pendingLive = m.id === "live-a" && !m.content;
+          return (
+            <div key={m.id} className={cn("flex gap-2", m.role === "user" && "flex-row-reverse")} data-testid={`assistant-msg-${m.role}`}>
+              <span className={cn("grid size-8 shrink-0 place-items-center rounded-full", m.role === "user" ? "bg-primary text-primary-foreground" : "bg-[#DCFCE7] text-[#14532D]")}>
+                {m.role === "user" ? <UserIcon className="size-4" /> : <Bot className="size-4" />}
+              </span>
+              <div className={cn("max-w-[85%] rounded-2xl px-4 py-2.5 text-sm leading-relaxed", m.role === "user" ? "bg-primary text-primary-foreground" : "bg-muted")}>
+                {m.role === "assistant" && tools.length > 0 && (
+                  <div className="mb-2 flex flex-wrap items-center gap-1.5 text-[11px] text-muted-foreground" data-testid="assistant-sources">
+                    <Database className="size-3.5" />{m.id === "live-a" && !m.content ? t("x.checking") : t("x.basedOn")}
+                    {[...new Set(tools)].map((n) => <span key={n} className="rounded-full bg-background px-2 py-0.5">{humanTool(n)}</span>)}
+                  </div>
+                )}
+                {pendingLive ? <span className="inline-flex items-center gap-2 text-muted-foreground"><Loader2 className="size-4 animate-spin" />{tools.length ? t("x.checking") : t("x.thinking")}</span> : <Md text={m.content} />}
+                {(m.meta?.drafts ?? []).map((d, i) => <DraftCard key={i} msgId={m.id} idx={i} d={d} />)}
+              </div>
+            </div>
+          );
+        })}
         <div ref={end} />
       </div>
       <form className="mt-3 flex gap-2" onSubmit={(e) => { e.preventDefault(); void send(); }}>

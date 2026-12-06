@@ -21,8 +21,7 @@ market_prices (source-labelled), notifications, assistant_messages.
 - Farmer: declare harvest plan, list harvest, browse buyer requirements, respond with an offer (must link one of
   their own active listings of the same crop — the offer dialog offers "Create a {crop} listing" inline when none),
   join collective orders, accept/reject/counter offers, request cold-storage booking, Sell vs Store calculator
-  (all inputs user-entered; future price labelled as assumption), AI assistant (/api/assistant/chat, SSE, gpt-5.4,
-  never gives prices/expiry), profile.
+  (POST /api/calc/sell-vs-store, deterministic lib/calc.py, shared with the AI), AI assistant (see below), profile.
 - Trader: post requirements (optionally collective), find harvest (listings + upcoming declarations), send offers,
   negotiate, orders/deals, collective pools on own requirements, messages = notifications, business profile.
 - Storage manager: facilities & pricing, approve/reject bookings, intake/release lots, inspections, alerts.
@@ -33,3 +32,18 @@ market_prices (source-labelled), notifications, assistant_messages.
 ## Seed
 `cd backend && python seed.py` — reference data + demo world (5 farmers, 3 traders, 2 facilities, listings,
 requirements, collective pool, offers/negotiations, booking request, notifications), idempotent.
+
+## AI assistant (routers/assistant.py + lib/ai_tools.py)
+- POST /api/assistant/chat (SSE: delta / tool / done{message_id} / error), gpt-5.4 via Emergent LLM key with function calling.
+- Role-specific read-only tools (farmer / trader / storage_manager; admin has none). Each tool calls FarmGrow's own REST API
+  in-process with the caller's Authorization header → same RBAC, ownership and demo/real isolation as the UI.
+- Deterministic server-side numbers: sell vs store, pool supply (committed vs interested vs remaining), requirement coverage,
+  booking totals, inventory totals, next quality review (last inspection/intake + 7 days), release due dates.
+- Draft tools (draft_buyer_requirement, draft_offer) only validate and return a draft → UI card → user presses Confirm →
+  normal POST /requirements or /offers; PATCH /api/assistant/messages/{id}/drafts/{idx} records submitted/discarded.
+- assistant_messages.meta = {tools: [...], drafts: [...]}.
+- Crop references: only status=verified are used. All 9 seeded USDA-HB66 references are intentionally still DRAFT
+  (owner decision) → AI and storage alerts report "no verified reference".
+- Temperatures/RH are manual entries (no sensors). reading_out_of_range alerts compare against the chamber setpoint.
+- Tests: tests/test_ai_tools.py (20 deterministic), tests/ai_scenarios.py (live LLM scenario runner).
+- Demo storage activity seeded via API: python seed_storage_demo.py (idempotent).
