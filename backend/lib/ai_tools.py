@@ -124,11 +124,6 @@ async def t_crop_reference(ctx, crop_id: int, **_):
             "note": "Values come from the cited verified source. Storage life is a range that depends on condition at intake and storage conditions; it is not an expiry date."}
 
 
-async def t_prices(ctx, crop_id: int | None = None, **_):
-    items = await api(ctx, "GET", "/prices", {"crop_id": _int(crop_id, "crop_id")})
-    return {**_cap(items, 12), "rule": "Quote prices only with their source, market, price date and demo label. No forecasting."}
-
-
 async def t_storage_facilities(ctx, district_id: int | None = None, start: str | None = None, end: str | None = None,
                                min_available_kg: float | None = None, **_):
     items = await api(ctx, "GET", "/storage/facilities", {"district_id": _int(district_id, "district_id"), "start": start,
@@ -426,7 +421,6 @@ TOOLS: list[Tool] = [
     ("get_offer_details", "Full negotiation history of one offer.", _p({"offer_id": {"type": "string"}}, ["offer_id"]), t_offer, (F, T)),
     ("get_my_deals", "Agreed orders/deals with delivery dates.", _p({}), t_deals, (F, T)),
     ("get_crop_reference", "VERIFIED agronomic reference for a crop: crop duration, maturity indicators, storage temperature/humidity, storage life range, source.", _p({"crop_id": CROP}, ["crop_id"]), t_crop_reference, (F, T, M)),
-    ("get_market_prices", "Source-labelled market prices (Agmarknet/admin-entered/demo).", _p({"crop_id": CROP}), t_prices, (F, T)),
     ("find_storage_facilities", "Approved cold-storage facilities with available capacity for dates.", _p({"district_id": DIST, "start": DATE, "end": DATE, "min_available_kg": {"type": "number"}}), t_storage_facilities, (F, T)),
     ("get_my_storage", "The user's own storage booking requests and produce in storage.", _p({}), t_my_storage, (F, T)),
     ("calculate_sell_vs_store", "Deterministic sell-now vs store-and-sell-later estimate. All inputs must come from the user or their records.", SELLSTORE, t_sell_vs_store, (F,)),

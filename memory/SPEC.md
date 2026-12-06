@@ -16,7 +16,7 @@ Alembic migrations in backend/alembic) + React/TS/Vite/Tailwind/shadcn. All endp
 users(+details), farmer_profiles, trader_profiles, crops/districts/markets, crop storage references,
 harvest_declarations, harvest_listings, buyer_requirements, offers + offer_revisions, deals,
 collective_pools + pool_contributions, storage_facilities/chambers/bookings/lots/movements/alerts,
-market_prices (source-labelled), notifications, assistant_messages.
+notifications, assistant_messages. Market-price feeds and pages are removed from the active application.
 
 ## Key flows
 - Farmer: declare harvest plan, list harvest, browse buyer requirements, respond with an offer (must link one of
@@ -27,7 +27,7 @@ market_prices (source-labelled), notifications, assistant_messages.
   negotiate, orders/deals, collective pools on own requirements, messages = notifications, business profile.
 - Storage manager: facilities & pricing, approve/reject bookings, intake/release lots, inspections, alerts.
   Capacity = confirmed bookings + actual inventory (lib/capacity.py).
-- Admin: verify traders/facilities, users, crop reference data, prices.
+- Admin: verify traders/facilities, users, crop reference data.
 - Daily cron (.emergent/crons.yml → POST /api/cron/daily): harvest reminders, storage alerts, offer expiry.
 
 ## Seed

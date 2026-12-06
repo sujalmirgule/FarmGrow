@@ -346,20 +346,6 @@ export interface ManagerDashboard {
   open_alerts: number;
 }
 
-export interface Price {
-  id: string;
-  crop_id: number;
-  market_id: number;
-  variety: string;
-  price_date: string;
-  min_price: number;
-  max_price: number;
-  modal_price: number;
-  source: "agmarknet" | "admin_entered" | "demo";
-  source_ref: string | null;
-  last_updated_at: string;
-}
-
 export interface AppNotification {
   id: string;
   type: string;

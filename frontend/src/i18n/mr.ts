@@ -15,7 +15,7 @@ const mr: Dict = {
   nav: {
     dashboard: "डॅशबोर्ड", harvests: "माझी काढणी", requirements: "खरेदी मागण्या", myRequirements: "माझ्या मागण्या",
     supply: "पुरवठा शोधा", offers: "ऑफर", deals: "व्यवहार", pools: "सामूहिक पुरवठा", storage: "शीतगृह",
-    facilities: "सुविधा", bookings: "बुकिंग विनंत्या", inventory: "साठा व सूचना", prices: "बाजारभाव",
+    facilities: "सुविधा", bookings: "बुकिंग विनंत्या", inventory: "साठा व सूचना",
     notifications: "सूचना", verifications: "पडताळणी", users: "वापरकर्ते", reference: "पीक संदर्भ माहिती",
     sellStore: "विका की साठवा", assistant: "FarmGrow AI सहाय्यक", profile: "प्रोफाइल व सेटिंग्ज", businessProfile: "व्यवसाय प्रोफाइल",
     orders: "ऑर्डर व डिलिव्हरी", messages: "संदेश व सूचना", myFacility: "माझी सुविधा व दर", activeStorage: "सक्रिय साठा व सूचना",
@@ -40,7 +40,6 @@ const mr: Dict = {
     f1: "आगाऊ काढणी नोंद", f1b: "खरेदीदारांना आठवडे आधी येणारा पुरवठा दिसतो; काढणीपूर्वी तुम्हाला आठवण मिळते.",
     f2: "सामूहिक पुरवठा", f2b: "अनेक शेतकरी एका मोठ्या ऑर्डरसाठी स्वतःचे प्रमाण वचनबद्ध करतात — इच्छा म्हणजे वचनबद्धता नाही.",
     f3: "शीतगृह बुकिंग", f3b: "निश्चित बुकिंग व प्रत्यक्ष साठ्यावरून थेट क्षमता; प्रत्येक विनंती व्यवस्थापक मंजूर करतात.",
-    pricesTitle: "ताजे बाजारभाव", pricesNote: "प्रत्येक दरासोबत स्रोत व तारीख. डेमो आकडे स्पष्टपणे दर्शवले आहेत.",
   },
   onboarding: {
     title: "तुमचे FarmGrow खाते सेट करा", subtitle: "तुम्ही FarmGrow कसे वापरणार ते निवडा. नंतर बदलासाठी प्रशासकाची मदत लागेल.",
@@ -123,12 +122,6 @@ const mr: Dict = {
       inspection_due: "लॉट {{lot}} ची तपासणी बाकी", storage_life_nearing: "लॉट {{lot}} संदर्भ साठवण कालावधीजवळ ({{earliest_end}})",
       booking_end_nearing: "बुकिंग {{end}} रोजी संपते", reading_out_of_range: "लॉट {{lot}} साठी मर्यादेबाहेर नोंद",
     },
-  },
-  prices: {
-    title: "बाजारभाव", sub: "स्रोत, बाजार व तारखेसह APMC दर. FarmGrow कधीही दरांचा अंदाज किंवा भाकीत करत नाही.",
-    market: "बाजार", min: "किमान", max: "कमाल", modal: "सरासरी", source: "स्रोत", updated: "शेवटचे अपडेट", priceDate: "दराची तारीख",
-    src: { agmarknet: "अॅगमार्कनेट", admin_entered: "प्रशासकाने नोंदवलेले", demo: "डेमो माहिती" }, add: "पडताळलेला दर जोडा", sourceRef: "स्रोत संदर्भ",
-    agmarkPending: "data.gov.in API की जोडल्यानंतर थेट अॅगमार्कनेट आयात सुरू होईल.",
   },
   notif: {
     title: "सूचना", markAll: "सर्व वाचले", empty: "अद्याप सूचना नाहीत.",

@@ -13,7 +13,7 @@ const en = {
   nav: {
     dashboard: "Dashboard", harvests: "My harvests", requirements: "Buyer requirements", myRequirements: "My requirements",
     supply: "Find supply", offers: "Offers", deals: "Deals", pools: "Collective supply", storage: "Cold storage",
-    facilities: "Facilities", bookings: "Booking requests", inventory: "Inventory & alerts", prices: "Market prices",
+    facilities: "Facilities", bookings: "Booking requests", inventory: "Inventory & alerts",
     notifications: "Notifications", verifications: "Verifications", users: "Users", reference: "Crop reference data",
     sellStore: "Sell vs Store", assistant: "FarmGrow AI Assistant", profile: "Profile & settings", businessProfile: "Business profile",
     orders: "Orders & deliveries", messages: "Messages & notifications", myFacility: "My facility & pricing", activeStorage: "Active storage & alerts",
@@ -38,7 +38,6 @@ const en = {
     f1: "Advance harvest declarations", f1b: "Buyers see upcoming supply weeks ahead; you get reminders before harvest.",
     f2: "Collective supply", f2b: "Many farmers commit their own quantity to one large buyer order — interest never counts as commitment.",
     f3: "Cold-storage booking", f3b: "Live capacity from confirmed bookings and received stock; managers approve every request.",
-    pricesTitle: "Latest market prices", pricesNote: "Every price shows its source and date. Demo figures are labelled.",
   },
   onboarding: {
     title: "Set up your FarmGrow account", subtitle: "Choose how you will use FarmGrow. This cannot be changed later without admin help.",
@@ -122,12 +121,6 @@ const en = {
       booking_end_nearing: "Booking ends on {{end}}", reading_out_of_range: "Out-of-range reading for lot {{lot}}",
     },
   },
-  prices: {
-    title: "Market prices", sub: "APMC prices with source, market and date. FarmGrow never estimates or predicts prices.",
-    market: "Market", min: "Min", max: "Max", modal: "Modal", source: "Source", updated: "Last updated", priceDate: "Price date",
-    src: { agmarknet: "Agmarknet", admin_entered: "Admin-entered", demo: "Demo data" }, add: "Add verified price", sourceRef: "Source reference",
-    agmarkPending: "Live Agmarknet import starts once a data.gov.in API key is connected.",
-  },
   notif: {
     title: "Notifications", markAll: "Mark all read", empty: "No notifications yet.",
     t: {
@@ -174,7 +167,7 @@ const en = {
     sellNow: "Sell now", store: "Store, then sell", net: "Estimated net", diff: "Difference", better: "Storing looks better by", worse: "Selling now looks better by",
     gross: "Gross", storageCost: "Storage", lost: "Wastage lost (qtl)", breakeven: "Break-even future price", reset: "Reset",
     aiTitle: "FarmGrow AI Assistant", aiSub: "Ask about harvest handling, storage practice or how to use FarmGrow — in English or मराठी.",
-    aiRule: "The assistant never gives market prices, expiry dates or guaranteed returns. Check the source-labelled Market Prices page for prices.",
+    aiRule: "The assistant does not provide market prices, expiry dates or guaranteed returns. Listing and offer prices are set by users.",
     aiPlaceholder: "Type your question…", send: "Send", clear: "Clear chat", aiEmpty: "Try: “How should I cure onions before storage?”", thinking: "Thinking…",
     profTitle: "Profile & settings", profSub: "Your account and signup details.", save: "Save changes", saved: "Profile saved",
     pincode: "Pincode", address: "Address", city: "City", mainCrops: "Main crops (comma separated)", commodities: "Commodities you buy (comma separated)",

@@ -12,7 +12,7 @@ from sqlalchemy import delete, select
 from lib.db import SessionLocal
 from models.orm import (
     BuyerRequirement, CollectivePool, Crop, CropReference, District, FarmerProfile, HarvestDeclaration,
-    HarvestListing, Market, MarketPrice, PoolContribution, StorageChamber, StorageFacility, TraderProfile, User,
+    HarvestListing, Market, PoolContribution, StorageChamber, StorageFacility, TraderProfile, User,
 )
 
 DISTRICTS = [
@@ -132,7 +132,6 @@ async def reset_demo(s) -> None:
         "delete from buyer_requirements where trader_id = any(:d)",
         "delete from harvest_listings where farmer_id = any(:d)",
         "delete from harvest_declarations where farmer_id = any(:d)",
-        "delete from market_prices where source = 'demo'",
         "delete from farmer_profiles where user_id = any(:d)",
         "delete from trader_profiles where user_id = any(:d)",
         "delete from users where id = any(:d)",
@@ -216,12 +215,6 @@ async def seed_demo(s) -> None:
     await s.flush()
     s.add_all([StorageChamber(facility_id=f.id, name="Chamber A (Onion)", capacity_kg=200000, temp_c_min=0, temp_c_max=2),
                StorageChamber(facility_id=f.id, name="Chamber B (Grapes)", capacity_kg=80000, temp_c_min=-1, temp_c_max=1)])
-    for crop, market, mn, mx, md in [("onion", "Lasalgaon", 1500, 2400, 2050), ("onion", "Pimpalgaon Baswant", 1450, 2350, 2000),
-                                     ("tomato", "Pune (Gultekdi)", 800, 1600, 1250), ("pomegranate", "Solapur", 4000, 12000, 8500),
-                                     ("orange", "Nagpur (Kalamna)", 2500, 4200, 3400)]:
-        s.add(MarketPrice(crop_id=cmap[crop], market_id=mmap[market], variety="", price_date=t - timedelta(days=1),
-                          min_price=mn, max_price=mx, modal_price=md, source="demo",
-                          source_ref="DEMO DATA — illustrative figure, not a real market price"))
     await s.commit()
 
 

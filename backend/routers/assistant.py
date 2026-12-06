@@ -5,7 +5,12 @@ import json
 import logging
 import os
 
-from emergentintegrations.llm.chat import LlmChat, StreamDone, TextDelta, ToolCallReady, ToolCallStart, UserMessage
+try:
+    from emergentintegrations.llm.chat import LlmChat, StreamDone, TextDelta, ToolCallReady, ToolCallStart, UserMessage
+except ImportError:
+    LlmChat = None
+    StreamDone = TextDelta = ToolCallReady = ToolCallStart = UserMessage = ()
+
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import StreamingResponse
 from sqlalchemy import delete, select
@@ -35,7 +40,7 @@ ROLE_FOCUS = {
 RULES = """Strict rules:
 1. Facts about FarmGrow records (buyers, listings, quantities, prices, offers, bookings, capacity, dates) MUST come from tool results in this conversation.
    Call the relevant tool before answering. If the tool returns nothing, say so plainly ("I found no open tomato requirements") — never invent records.
-2. Never predict market prices or future prices. Market prices may be quoted only from get_market_prices, with source, market, date and demo label.
+2. FarmGrow does not provide market prices or price forecasts. Do not quote or invent them. Prices in listings and offers are user-entered deal terms.
 3. Crop durations, maturity indicators, storage temperature/humidity and storage life may be stated only from get_crop_reference (status verified_reference),
    citing its source. If no verified reference exists, say so and suggest a local KVK / agriculture officer. Storage life is a range, not an expiry date.
 4. All arithmetic for Sell vs Store must use calculate_sell_vs_store. Ask the user for any missing input (especially their assumed future price);

@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import { useQuery } from "@tanstack/react-query";
 import { Show, UserButton } from "@clerk/react";
 import {
-  Bell, Boxes, ClipboardList, Handshake, LayoutDashboard, Menu, PackageSearch, ShieldCheck, Sprout, Tags, Users,
+  Bell, Boxes, ClipboardList, Handshake, LayoutDashboard, Menu, PackageSearch, ShieldCheck, Sprout, Users,
   Warehouse, BookOpenCheck, Snowflake, ScrollText, UsersRound, Calculator, Bot, UserCog, Truck, MessagesSquare, LogOut, Repeat,
 } from "lucide-react";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
@@ -24,7 +24,7 @@ const NAV: Record<Role, NavItem[]> = {
     { to: "/app/requirements", key: "requirements", icon: ClipboardList }, { to: "/app/pools", key: "pools", icon: UsersRound },
     { to: "/app/offers", key: "offers", icon: Handshake }, { to: "/app/storage", key: "storage", icon: Snowflake },
     { to: "/app/sell-vs-store", key: "sellStore", icon: Calculator }, { to: "/app/assistant", key: "assistant", icon: Bot },
-    { to: "/app/deals", key: "deals", icon: ScrollText }, { to: "/app/prices", key: "prices", icon: Tags },
+    { to: "/app/deals", key: "deals", icon: ScrollText },
     { to: "/app/notifications", key: "notifications", icon: Bell }, { to: "/app/profile", key: "profile", icon: UserCog },
   ],
   trader: [
@@ -32,19 +32,19 @@ const NAV: Record<Role, NavItem[]> = {
     { to: "/app/supply", key: "findHarvest", icon: PackageSearch }, { to: "/app/pools", key: "pools", icon: UsersRound },
     { to: "/app/offers", key: "offers", icon: Handshake }, { to: "/app/deals", key: "orders", icon: Truck },
     { to: "/app/notifications", key: "messages", icon: MessagesSquare }, { to: "/app/storage", key: "storage", icon: Snowflake },
-    { to: "/app/prices", key: "prices", icon: Tags }, { to: "/app/assistant", key: "assistant", icon: Bot },
+    { to: "/app/assistant", key: "assistant", icon: Bot },
     { to: "/app/profile", key: "businessProfile", icon: UserCog },
   ],
   storage_manager: [
     { to: "/app", key: "dashboard", icon: LayoutDashboard }, { to: "/app/storage/facilities", key: "myFacility", icon: Warehouse },
     { to: "/app/storage/bookings", key: "bookings", icon: ClipboardList }, { to: "/app/storage/inventory", key: "activeStorage", icon: Boxes },
-    { to: "/app/notifications", key: "notifications", icon: Bell }, { to: "/app/prices", key: "prices", icon: Tags },
+    { to: "/app/notifications", key: "notifications", icon: Bell },
     { to: "/app/assistant", key: "assistant", icon: Bot }, { to: "/app/profile", key: "profile", icon: UserCog },
   ],
   admin: [
     { to: "/app", key: "dashboard", icon: LayoutDashboard }, { to: "/app/admin/verifications", key: "verifications", icon: ShieldCheck },
     { to: "/app/admin/users", key: "users", icon: Users }, { to: "/app/admin/reference", key: "reference", icon: BookOpenCheck },
-    { to: "/app/prices", key: "prices", icon: Tags }, { to: "/app/profile", key: "profile", icon: UserCog },
+    { to: "/app/profile", key: "profile", icon: UserCog },
   ],
 };
 

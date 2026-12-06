@@ -17,7 +17,7 @@ const QUICK: Record<string, { to: string; key: string }[]> = {
   farmer: [{ to: "/app/harvests", key: "nav.harvests" }, { to: "/app/requirements", key: "nav.requirements" }, { to: "/app/storage", key: "nav.storage" }],
   trader: [{ to: "/app/requirements", key: "req.new" }, { to: "/app/supply", key: "nav.supply" }, { to: "/app/offers", key: "nav.offers" }],
   storage_manager: [{ to: "/app/storage/bookings", key: "nav.bookings" }, { to: "/app/storage/inventory", key: "nav.inventory" }, { to: "/app/storage/facilities", key: "storage.newFacility" }],
-  admin: [{ to: "/app/admin/verifications", key: "nav.verifications" }, { to: "/app/admin/reference", key: "nav.reference" }, { to: "/app/prices", key: "prices.add" }],
+  admin: [{ to: "/app/admin/verifications", key: "nav.verifications" }, { to: "/app/admin/reference", key: "nav.reference" }],
 };
 
 function AdminDash() {

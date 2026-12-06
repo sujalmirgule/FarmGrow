@@ -5,67 +5,12 @@ import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { CropSelect, DemoBadge, EmptyState, Field, NativeSelect, PageHeader, StatusBadge, ToneBadge } from "@/components/common";
+import { DemoBadge, EmptyState, Field, NativeSelect, PageHeader, StatusBadge } from "@/components/common";
 import { apiGet, apiPatch, apiPost } from "@/lib/api";
-import { fmtDate, fmtDateTime, inr } from "@/lib/format";
+import { fmtDate, fmtDateTime } from "@/lib/format";
 import { useAction } from "@/hooks/useAction";
 import { useMe, useReference } from "@/hooks/useData";
-import type { AdminUser, CropReference, Facility, NotificationList, Price } from "@/types/api";
-
-export function Prices() {
-  const { t } = useTranslation();
-  const ref = useReference();
-  const isAdmin = useMe().data?.role === "admin";
-  const [crop, setCrop] = useState("");
-  const q = useQuery({ queryKey: ["prices", crop], queryFn: () => apiGet<Price[]>(`/prices${crop ? `?crop_id=${crop}` : ""}`) });
-  const [f, setF] = useState({ crop_id: "", market_id: "", variety: "", price_date: "", min_price: "", max_price: "", modal_price: "", source_ref: "" });
-  const add = useAction((b: object) => apiPost<Price>("/admin/prices", b), t("prices.add"));
-  const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setF({ ...f, [k]: e.target.value });
-  return (
-    <div>
-      <PageHeader title={t("prices.title")} sub={t("prices.sub")} action={<div className="w-56"><CropSelect value={crop} onChange={setCrop} testid="prices-filter-crop" includeAll /></div>} />
-      <p className="mb-4 text-xs text-muted-foreground" data-testid="agmarknet-pending-note">{t("prices.agmarkPending")}</p>
-      {isAdmin && (
-        <form className="mb-6 grid gap-3 rounded-xl border bg-card p-4 sm:grid-cols-4" data-testid="admin-price-form" onSubmit={(e) => {
-          e.preventDefault();
-          add.mutate({ ...f, crop_id: Number(f.crop_id), market_id: Number(f.market_id), min_price: Number(f.min_price), max_price: Number(f.max_price), modal_price: Number(f.modal_price) });
-        }}>
-          <Field label={t("common.crop")}><CropSelect value={f.crop_id} onChange={(v) => setF({ ...f, crop_id: v })} testid="price-crop-select" /></Field>
-          <Field label={t("prices.market")}><NativeSelect required value={f.market_id} onChange={set("market_id")} data-testid="price-market-select"><option value="">{t("common.select")}</option>{ref.data?.markets.map((m) => <option key={m.id} value={m.id}>{ref.mr ? m.name_mr : m.name_en}</option>)}</NativeSelect></Field>
-          <Field label={t("prices.priceDate")}><Input required type="date" value={f.price_date} onChange={set("price_date")} data-testid="price-date-input" /></Field>
-          <Field label={`${t("common.variety")} (${t("common.optional")})`}><Input value={f.variety} onChange={set("variety")} data-testid="price-variety-input" /></Field>
-          <Field label={`${t("prices.min")} ₹`}><Input required type="number" min="1" value={f.min_price} onChange={set("min_price")} data-testid="price-min-input" /></Field>
-          <Field label={`${t("prices.modal")} ₹`}><Input required type="number" min="1" value={f.modal_price} onChange={set("modal_price")} data-testid="price-modal-input" /></Field>
-          <Field label={`${t("prices.max")} ₹`}><Input required type="number" min="1" value={f.max_price} onChange={set("max_price")} data-testid="price-max-input" /></Field>
-          <Field label={t("prices.sourceRef")}><Input required minLength={3} value={f.source_ref} onChange={set("source_ref")} data-testid="price-source-input" /></Field>
-          <Button type="submit" className="sm:col-span-4 sm:w-fit" disabled={add.isPending || !f.crop_id} data-testid="price-submit-button">{t("prices.add")}</Button>
-        </form>
-      )}
-      {q.data?.length === 0 ? <EmptyState /> : (
-        <div className="rounded-xl border bg-card">
-          <Table>
-            <TableHeader><TableRow><TableHead>{t("common.crop")}</TableHead><TableHead>{t("prices.market")}</TableHead><TableHead className="text-right">{t("prices.min")}</TableHead><TableHead className="text-right">{t("prices.modal")}</TableHead><TableHead className="text-right">{t("prices.max")}</TableHead><TableHead>{t("prices.priceDate")}</TableHead><TableHead>{t("prices.source")}</TableHead><TableHead>{t("prices.updated")}</TableHead></TableRow></TableHeader>
-            <TableBody>
-              {q.data?.map((p) => (
-                <TableRow key={p.id} data-testid={`price-row-${p.id}`}>
-                  <TableCell className="font-medium">{ref.crop(p.crop_id)}{p.variety ? ` · ${p.variety}` : ""}</TableCell>
-                  <TableCell>{ref.market(p.market_id)}</TableCell>
-                  <TableCell className="text-right tabular-nums">{inr(p.min_price)}</TableCell>
-                  <TableCell className="text-right font-semibold tabular-nums">{inr(p.modal_price)}</TableCell>
-                  <TableCell className="text-right tabular-nums">{inr(p.max_price)}</TableCell>
-                  <TableCell>{fmtDate(p.price_date)}</TableCell>
-                  <TableCell title={p.source_ref ?? ""}>{p.source === "demo" ? <DemoBadge /> : <ToneBadge tone={p.source === "agmarknet" ? "green" : "blue"}>{t(`prices.src.${p.source}`)}</ToneBadge>}</TableCell>
-                  <TableCell className="text-xs text-muted-foreground">{fmtDateTime(p.last_updated_at)}</TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </div>
-      )}
-      <p className="mt-2 text-xs text-muted-foreground">₹{t("unit.perQtl")}</p>
-    </div>
-  );
-}
+import type { AdminUser, CropReference, Facility, NotificationList } from "@/types/api";
 
 export function Notifications() {
   const { t } = useTranslation();

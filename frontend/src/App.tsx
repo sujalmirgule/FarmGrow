@@ -13,7 +13,7 @@ import { Deals, OfferDetail, Offers } from "@/pages/Offers";
 import { PoolDetail, Pools } from "@/pages/Pools";
 import Storage from "@/pages/Storage";
 import { ManagerBookings, ManagerFacilities, ManagerInventory } from "@/pages/Manager";
-import { Notifications, Prices, ReferenceAdmin, Users, Verifications } from "@/pages/Misc";
+import { Notifications, ReferenceAdmin, Users, Verifications } from "@/pages/Misc";
 import { Assistant, Profile, SellVsStore } from "@/pages/Extras";
 import type { Role } from "@/types/api";
 
@@ -53,7 +53,6 @@ export default function App() {
           <Route path="storage/facilities" element={<Only roles={["storage_manager"]}><ManagerFacilities /></Only>} />
           <Route path="storage/bookings" element={<Only roles={["storage_manager"]}><ManagerBookings /></Only>} />
           <Route path="storage/inventory" element={<Only roles={["storage_manager"]}><ManagerInventory /></Only>} />
-          <Route path="prices" element={<Prices />} />
           <Route path="notifications" element={<Notifications />} />
           <Route path="admin/verifications" element={<Only roles={["admin"]}><Verifications /></Only>} />
           <Route path="admin/users" element={<Only roles={["admin"]}><Users /></Only>} />
