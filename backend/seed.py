@@ -1,5 +1,7 @@
-"""Idempotent seed: Maharashtra reference data + clearly-labelled DEMO records.
-Run: cd /app/backend && python seed.py   (add --reset-demo to rebuild demo rows)"""
+"""Seed Maharashtra reference data and optional demo records.
+
+Run `python seed.py --reference-only` for local Clerk onboarding.
+"""
 
 import asyncio
 import sys
@@ -285,6 +287,9 @@ async def seed_demo_extra(s) -> None:
 async def main() -> None:
     async with SessionLocal() as s:
         await seed_reference(s)
+        if "--reference-only" in sys.argv:
+            print("reference seed complete")
+            return
         if "--reset-demo" in sys.argv:
             await reset_demo(s)
         await seed_demo(s)
