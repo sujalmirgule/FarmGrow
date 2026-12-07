@@ -103,7 +103,7 @@ export default defineConfig(async () => {
       // absolute backend URL. Target is the FastAPI dev server (supervisor: backend).
       proxy: {
         "/api": {
-          target: "http://localhost:8001",
+          target: "http://127.0.0.1:8001",
           changeOrigin: true,
         },
       },

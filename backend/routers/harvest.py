@@ -6,7 +6,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from lib.authz import current_member, require_role
 from lib.db import get_session
-from routers.demo import guard_demo, same_world
 from lib.helpers import ensure_crop, names_for, not_found
 from lib.media import media_for, media_map
 from models.orm import CropReference, District, HarvestDeclaration, HarvestListing, User
@@ -93,7 +92,7 @@ async def upcoming_declarations(crop_id: int | None = None, district_id: int | N
                                 m: User = Depends(require_role("trader", "admin")),
                                 s: AsyncSession = Depends(get_session)):
     q = select(HarvestDeclaration).where(
-        same_world(HarvestDeclaration.is_demo, m),
+        HarvestDeclaration.is_demo.is_(False),
         HarvestDeclaration.status == "declared", HarvestDeclaration.visible_to_buyers.is_(True),
         HarvestDeclaration.expected_to >= date.today()).order_by(HarvestDeclaration.expected_from).limit(200)
     if crop_id:
@@ -157,7 +156,7 @@ async def withdraw_listing(listing_id: str, m: User = Depends(require_role("farm
 @router.get("/listings", response_model=list[ListingOut])
 async def browse_listings(crop_id: int | None = None, district_id: int | None = None,
                           m: User = Depends(current_member), s: AsyncSession = Depends(get_session)):
-    q = select(HarvestListing).where(HarvestListing.status == "active", same_world(HarvestListing.is_demo, m)).order_by(HarvestListing.available_from).limit(200)
+    q = select(HarvestListing).where(HarvestListing.status == "active", HarvestListing.is_demo.is_(False)).order_by(HarvestListing.available_from).limit(200)
     if crop_id:
         q = q.where(HarvestListing.crop_id == crop_id)
     if district_id:

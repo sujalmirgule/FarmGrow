@@ -7,14 +7,19 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { CropSelect, DemoBadge, DistrictSelect, EmptyState, Field, NativeSelect, PageHeader, StatusBadge } from "@/components/common";
+import { CropSelect, DistrictSelect, EmptyState, Field, NativeSelect, PageHeader, StatusBadge } from "@/components/common";
 import { MatchList } from "@/components/MatchList";
 import { MediaGallery } from "@/components/MediaGallery";
 import { apiGet, apiPatch, apiPost } from "@/lib/api";
 import { fmtDate, inr, qtl, todayIso } from "@/lib/format";
 import { useAction } from "@/hooks/useAction";
 import { useMe, useReference } from "@/hooks/useData";
+<<<<<<< HEAD
 import type { CropReference, Declaration, Listing, Match, MaturityEstimate } from "@/types/api";
+=======
+import type { CropReference, Declaration, Listing, Match } from "@/types/api";
+import { PhotoPicker, PhotoGallery } from "@/components/Photos";
+>>>>>>> Sanjay
 
 export function Guidance({ cropId }: { cropId: number | null }) {
   const { t } = useTranslation();
@@ -75,28 +80,29 @@ function DeclarationDialog({ open, onOpenChange }: { open: boolean; onOpenChange
   );
 }
 
-export function ListingDialog({ open, onOpenChange, fromDecl, presetCropId, onCreated }: {
-  open: boolean; onOpenChange: (o: boolean) => void; fromDecl?: Declaration | null; presetCropId?: number; onCreated?: (l: Listing) => void;
+export function ListingDialog({ open, onOpenChange, fromDecl, presetCropId, onCreated, edit }: {
+  open: boolean; onOpenChange: (o: boolean) => void; fromDecl?: Declaration | null; presetCropId?: number; onCreated?: (l: Listing) => void; edit?: Listing | null;
 }) {
   const { t } = useTranslation();
   const me = useMe().data;
   const init = () => ({ crop_id: String(fromDecl?.crop_id ?? presetCropId ?? ""), variety: fromDecl?.variety ?? "", grade: fromDecl?.expected_grade ?? "", total_qty_kg: String(fromDecl?.expected_qty_kg ?? ""),
     asking_price_per_qtl: "", available_from: todayIso(), available_to: "", district_id: String(fromDecl?.district_id ?? me?.district_id ?? ""), pickup_location: "" });
-  const [f, setF] = useState(init);
-  const [neg, setNeg] = useState(true);
+  const [f, setF] = useState(() => edit ? {crop_id:String(edit.crop_id),variety:edit.variety||'',grade:edit.grade||'',total_qty_kg:String(edit.total_qty_kg),asking_price_per_qtl:String(edit.asking_price_per_qtl||''),available_from:edit.available_from,available_to:edit.available_to||'',district_id:String(edit.district_id),pickup_location:edit.pickup_location||''} : init());
+  const [photos,setPhotos] = useState<string[]>(edit?.photos || []);
+  const [neg, setNeg] = useState(edit?.negotiable ?? true);
   const [lastDecl, setLastDecl] = useState<string | undefined>(fromDecl?.id);
   if (fromDecl?.id !== lastDecl) { setLastDecl(fromDecl?.id); setF(init()); }
   const set = (k: keyof ReturnType<typeof init>) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setF({ ...f, [k]: e.target.value });
-  const save = useAction((b: object) => apiPost<Listing>("/listings", b), t("harvest.newListing"), (l) => { onOpenChange(false); onCreated?.(l); });
+  const save = useAction((b: object) => edit ? apiPatch<Listing>(`/listings/${edit.id}`, b) : apiPost<Listing>("/listings", b), edit ? 'Listing updated' : t("harvest.newListing"), (l) => { onOpenChange(false); onCreated?.(l); });
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-lg bg-white" data-testid="listing-dialog">
-        <DialogHeader><DialogTitle>{t("harvest.newListing")}</DialogTitle></DialogHeader>
+      <DialogContent className="max-h-[90vh] overflow-y-auto max-w-lg bg-white" data-testid="listing-dialog">
+        <DialogHeader><DialogTitle>{edit?'Edit harvest listing':t("harvest.newListing")}</DialogTitle></DialogHeader>
         <form id="listing-form" className="grid gap-3 sm:grid-cols-2" onSubmit={(e) => {
           e.preventDefault();
-          save.mutate({ crop_id: Number(f.crop_id), declaration_id: fromDecl?.id ?? null, variety: f.variety || null, grade: f.grade || null, total_qty_kg: Number(f.total_qty_kg),
+          save.mutate({ crop_id: Number(f.crop_id), declaration_id: edit?.declaration_id ?? fromDecl?.id ?? null, variety: f.variety || null, grade: f.grade || null, total_qty_kg: Number(f.total_qty_kg),
             asking_price_per_qtl: f.asking_price_per_qtl ? Number(f.asking_price_per_qtl) : null, negotiable: neg, available_from: f.available_from,
-            available_to: f.available_to || null, district_id: Number(f.district_id), pickup_location: f.pickup_location || null });
+            available_to: f.available_to || null, district_id: Number(f.district_id), pickup_location: f.pickup_location || null, photos });
         }}>
           <Field label={t("common.crop")}><CropSelect value={f.crop_id} onChange={(v) => setF({ ...f, crop_id: v })} testid="listing-crop-select" /></Field>
           <Field label={`${t("common.variety")} (${t("common.optional")})`}><Input value={f.variety} onChange={set("variety")} data-testid="listing-variety-input" /></Field>
@@ -110,6 +116,7 @@ export function ListingDialog({ open, onOpenChange, fromDecl, presetCropId, onCr
           <Field label={`${t("harvest.availTo")} (${t("common.optional")})`}><Input type="date" min={f.available_from} value={f.available_to} onChange={set("available_to")} data-testid="listing-to-input" /></Field>
           <Field label={t("common.district")}><DistrictSelect value={f.district_id} onChange={(v) => setF({ ...f, district_id: v })} testid="listing-district-select" /></Field>
           <Field label={`${t("harvest.pickup")} (${t("common.optional")})`}><Input value={f.pickup_location} onChange={set("pickup_location")} data-testid="listing-pickup-input" /></Field>
+          <PhotoPicker photos={photos} onChange={setPhotos} id="listing" />
         </form>
         <DialogFooter><Button type="submit" form="listing-form" disabled={save.isPending || !f.crop_id || !f.district_id} data-testid="listing-submit-button">{t("common.save")}</Button></DialogFooter>
       </DialogContent>
@@ -126,6 +133,7 @@ export default function Harvests() {
   const [listOpen, setListOpen] = useState(false);
   const [fromDecl, setFromDecl] = useState<Declaration | null>(null);
   const [matchFor, setMatchFor] = useState<Listing | null>(null);
+  const [edit,setEdit] = useState<Listing | null>(null);
   const status = useAction(({ id, status }: { id: string; status: string }) => apiPatch(`/declarations/${id}/status`, { status }));
   const withdraw = useAction((id: string) => apiPost(`/listings/${id}/withdraw`));
   const matches = useQuery({ queryKey: ["listing-matches", matchFor?.id], queryFn: () => apiGet<Match[]>(`/listings/${matchFor!.id}/matches`), enabled: !!matchFor });
@@ -145,7 +153,7 @@ export default function Harvests() {
             <div key={d.id} className="rounded-xl border bg-card p-4" data-testid={`declaration-${d.id}`}>
               <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
               <div className="flex-1">
-                <div className="flex flex-wrap items-center gap-2"><span className="font-heading font-semibold">{ref.crop(d.crop_id)}</span>{d.variety && <span className="text-sm text-muted-foreground">{d.variety}</span>}<StatusBadge status={d.status} /><DemoBadge show={d.is_demo} /></div>
+                <div className="flex flex-wrap items-center gap-2"><span className="font-heading font-semibold">{ref.crop(d.crop_id)}</span>{d.variety && <span className="text-sm text-muted-foreground">{d.variety}</span>}<StatusBadge status={d.status} /></div>
                 <div className="mt-1 text-sm text-muted-foreground">{qtl(d.expected_qty_kg)} · {fmtDate(d.expected_from)} – {fmtDate(d.expected_to)} · {ref.district(d.district_id)}</div>
               </div>
               {d.status === "declared" && <div className="flex gap-2">
@@ -163,12 +171,14 @@ export default function Harvests() {
           {listings.data?.length === 0 && <EmptyState testid="listings-empty" />}
           {listings.data?.map((l) => (
             <div key={l.id} className="rounded-xl border bg-card p-4" data-testid={`listing-${l.id}`}>
+              <PhotoGallery photos={l.photos} id={`listing-${l.id}`} />
               <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
                 <div className="flex-1">
-                  <div className="flex flex-wrap items-center gap-2"><span className="font-heading font-semibold">{ref.crop(l.crop_id)}</span>{l.variety && <span className="text-sm text-muted-foreground">{l.variety}</span>}{l.grade && <span className="text-xs font-semibold">{t("common.grade")} {l.grade}</span>}<StatusBadge status={l.status} /><DemoBadge show={l.is_demo} /></div>
+                  <div className="flex flex-wrap items-center gap-2"><span className="font-heading font-semibold">{ref.crop(l.crop_id)}</span>{l.variety && <span className="text-sm text-muted-foreground">{l.variety}</span>}{l.grade && <span className="text-xs font-semibold">{t("common.grade")} {l.grade}</span>}<StatusBadge status={l.status} /></div>
                   <div className="mt-1 text-sm text-muted-foreground">{t("harvest.available")}: <b className="text-foreground" data-testid={`listing-available-${l.id}`}>{qtl(l.available_qty_kg)}</b> / {qtl(l.total_qty_kg)} · {t("harvest.committed")}: {qtl(l.committed_qty_kg)} · {inr(l.asking_price_per_qtl)}{t("unit.perQtl")} · {fmtDate(l.available_from)}</div>
                 </div>
                 {l.status === "active" && <div className="flex gap-2">
+                  <Button size="sm" variant="outline" data-testid={`listing-edit-${l.id}`} onClick={() => setEdit(l)}>Edit</Button>
                   <Button size="sm" variant="outline" onClick={() => setMatchFor(l)} data-testid={`listing-matches-${l.id}`}>{t("harvest.matches")}</Button>
                   {l.committed_qty_kg === 0 && <Button size="sm" variant="ghost" onClick={() => withdraw.mutate(l.id)} data-testid={`listing-withdraw-${l.id}`}>{t("harvest.withdraw")}</Button>}
                 </div>}
@@ -180,6 +190,7 @@ export default function Harvests() {
       </Tabs>
       <DeclarationDialog open={declOpen} onOpenChange={setDeclOpen} />
       <ListingDialog open={listOpen} onOpenChange={setListOpen} fromDecl={fromDecl} />
+      {edit && <ListingDialog key={edit.id} open edit={edit} onOpenChange={o => !o && setEdit(null)} />}
       <Dialog open={!!matchFor} onOpenChange={(o) => !o && setMatchFor(null)}>
         <DialogContent className="max-w-2xl bg-white" data-testid="listing-matches-dialog">
           <DialogHeader><DialogTitle>{t("harvest.matches")}</DialogTitle></DialogHeader>

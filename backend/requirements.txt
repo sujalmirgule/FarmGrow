@@ -32,7 +32,11 @@ jq>=1.6.0
 typer>=0.9.0
 emergentintegrations==0.2.2
 sqlalchemy[asyncio]==2.1.10
+<<<<<<< HEAD
 greenlet==3.2.4
+=======
+greenlet>=3.2.0
+>>>>>>> Sanjay
 asyncpg==0.32.0
 alembic==1.20.1
 Mako==1.3.10

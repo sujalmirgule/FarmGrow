@@ -5,7 +5,16 @@ import json
 import logging
 import os
 
+<<<<<<< HEAD
 from groq import AsyncGroq
+=======
+try:
+    from emergentintegrations.llm.chat import LlmChat, StreamDone, TextDelta, ToolCallReady, ToolCallStart, UserMessage
+except ImportError:
+    LlmChat = None
+    StreamDone = TextDelta = ToolCallReady = ToolCallStart = UserMessage = ()
+
+>>>>>>> Sanjay
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import StreamingResponse
 from sqlalchemy import delete, select
@@ -36,7 +45,7 @@ ROLE_FOCUS = {
 RULES = """Strict rules:
 1. Facts about FarmGrow records (buyers, listings, quantities, prices, offers, bookings, capacity, dates) MUST come from tool results in this conversation.
    Call the relevant tool before answering. If the tool returns nothing, say so plainly ("I found no open tomato requirements") — never invent records.
-2. Never predict market prices or future prices. Market prices may be quoted only from get_market_prices, with source, market, date and demo label.
+2. FarmGrow does not provide market prices or price forecasts. Do not quote or invent them. Prices in listings and offers are user-entered deal terms.
 3. Crop durations, maturity indicators, storage temperature/humidity and storage life may be stated only from get_crop_reference (status verified_reference),
    citing its source. If no verified reference exists, say so and suggest a local KVK / agriculture officer. Storage life is a range, not an expiry date.
 4. All arithmetic for Sell vs Store must use calculate_sell_vs_store. Ask the user for any missing input (especially their assumed future price);
@@ -55,7 +64,7 @@ RULES = """Strict rules:
     (e.g. match_supply_for_requirement totals, get_booking_requests totals_by_status, calculate_sell_vs_store). For match quality
     use the score breakdown from match_supply_for_requirement / match_buyers_for_listing, not your own judgement.
 13. Reply in the language of the user's LATEST message: Marathi (Devanagari) only if that message is written in Marathi; otherwise English. Use crop/district names, not ids. Be concise; use short bullet lists.
-    Quantities: kg in data; 1 quintal (qtl) = 100 kg; 1 tonne = 10 qtl. Prices are ₹ per quintal. Mark records flagged is_demo as DEMO data."""
+    Quantities: kg in data; 1 quintal (qtl) = 100 kg; 1 tonne = 10 qtl. Prices are ₹ per quintal. Use only authorized actual application records."""
 
 
 async def _system_prompt(s: AsyncSession, m: User) -> str:
@@ -65,7 +74,7 @@ async def _system_prompt(s: AsyncSession, m: User) -> str:
     dist_list = "; ".join(f"{d.id}={d.name_en}" for d in dists)
     return (f"You are the FarmGrow Assistant inside FarmGrow, a harvest-to-market coordination platform in Maharashtra, India.\n"
             f"Today is {today_iso()}. Current user: {m.full_name or 'user'}, role={m.role}, home district_id={m.district_id}, "
-            f"{'DEMO account' if m.is_demo else 'real account'}.\nYour focus for this role: {ROLE_FOCUS.get(m.role or '', '')}\n"
+            f"Authenticated account.\nYour focus for this role: {ROLE_FOCUS.get(m.role or '', '')}\n"
             f"Crop ids: {crop_list}\nDistrict ids: {dist_list}\n\n{RULES}")
 
 

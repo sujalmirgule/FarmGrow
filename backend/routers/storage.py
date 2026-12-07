@@ -7,7 +7,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from lib.authz import require_role
 from lib.capacity import chamber_capacity, sum_capacity
 from lib.db import get_session
-from routers.demo import guard_demo, same_world
 from lib.helpers import ensure_crop, names_for, not_found, now_utc
 from lib.media import media_for
 from lib.notify import audit, flush_email_queue, notify
@@ -73,7 +72,7 @@ def estimate_cost(qty_kg: float, rate: float, start: date, end: date) -> float:
 async def discover(district_id: int | None = None, location_query: str | None = None, start: date | None = None, end: date | None = None,
                    min_available_kg: float | None = None,
                    m: User = Depends(require_role("farmer", "trader", "admin")), s: AsyncSession = Depends(get_session)):
-    q = select(StorageFacility).where(StorageFacility.status == "approved", same_world(StorageFacility.is_demo, m))
+    q = select(StorageFacility).where(StorageFacility.status == "approved", StorageFacility.is_demo.is_(False))
     if district_id:
         q = q.where(StorageFacility.district_id == district_id)
     if location_query and (term := location_query.strip()):
@@ -95,7 +94,8 @@ async def request_booking(body: BookingIn, m: User = Depends(require_role("farme
     f = await s.get(StorageFacility, body.facility_id)
     if not f or f.status != "approved":
         raise HTTPException(422, "Facility is not available")
-    guard_demo(m, f.is_demo)
+    if f.is_demo:
+        raise HTTPException(404, "Facility not found")
     c = await s.get(StorageChamber, body.chamber_id)
     if not c or c.facility_id != f.id or c.status != "active":
         raise HTTPException(422, "Chamber is not available")

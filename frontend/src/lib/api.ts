@@ -27,6 +27,12 @@ async function authHeaders(): Promise<Record<string, string>> {
   return token ? { Authorization: `Bearer ${token}` } : {};
 }
 
+export async function apiUpload<T>(path: string, form: FormData): Promise<T> {
+  const res = await fetch(`${BASE}${path}`, { method: "POST", headers: await authHeaders(), body: form });
+  if (!res.ok) throw new ApiError(res.status, await res.json().catch(() => null));
+  return await res.json() as T;
+}
+
 /** POST and read a server-sent-event stream; calls onEvent for each `data:` JSON payload. */
 export async function apiStream(path: string, body: JsonBody, onEvent: (e: Record<string, unknown>) => void): Promise<void> {
   const res = await fetch(`${BASE}${path}`, {

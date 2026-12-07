@@ -1,4 +1,5 @@
 {
+<<<<<<< HEAD
   "summary": "Phase 5 verification: Groq (openai/gpt-oss-20b) assistant provider, persistent FloatingAssistant, role-nav removal, Marathi text, permissions, draft-only safety, history persistence, and absence of voice. 7/7 new checks passed (1 flaky-on-first-run, reran green); full pre-existing backend suite shows 2 unrelated pre-existing fixture-drift failures (carried from iteration_2/3) plus 1 intermittent xdist event-loop-sharing infra flakiness in test_ai_tools.py, both independent of this Phase 5 change and confirmed passing when isolated.",
   "passed": 7,
   "failed": 0,
@@ -86,4 +87,93 @@
     "Marathi was verified only through this browser text flow (floating panel), consistent with the briefing's spec_deviations -- no voice/speech recognition or synthesis was tested or expected.",
     "8 acceptance-matrix criteria were in scope; covered with 4 new browser checks + 3 new backend test files (one criterion covered by both lanes), plus one pre-existing-suite run for the 8th (core workflow protections)."
   ]
+=======
+  "iteration": 4,
+  "mode": "generate",
+  "summary": "Generated fresh backend pytest + browser-check artifacts against the CURRENT memory-mode build (data_mode=memory, routers/workspace.py + workspace_ai.py, no Postgres/demo). 10 artifacts cover all 8 acceptance_matrix criteria: 19/19 new backend assertions passed; 3/3 browser checks passed (2 of those passed only on retry after transient, non-app causes). No application bugs found. Original Clerk keys remain invalid by the user's own choice; real authenticated signup/login/admin-identity/browser-voice lanes remain BLOCKED and were not claimed as passing.",
+  "passed": 10,
+  "failed": 0,
+  "flaky": 2,
+  "blocked": 0,
+  "checks": [
+    {
+      "criterion": "Original blocker regression (live API, no DB, no demo bypass)",
+      "name": "test_tscheck_memory_mode_public_api_and_no_bypass.py",
+      "lane": "backend",
+      "status": "passed",
+      "evidence": "GET /api/ 200 {status:ok,data_mode:memory}; GET /api/runtime 200 {mode:memory}; GET /api/reference 200 (36 districts, 20 crops); GET /api/me 401 'Not signed in'; GET /api/listings 401; POST /api/demo/login 404; GET /api/me with 'Authorization: Demo forged.fake.token' -> 401 (not accepted). 5 tests passed."
+    },
+    {
+      "criterion": "Original blocker regression (public landing works, no demo)",
+      "name": "public-landing-desktop-renders-no-demo",
+      "lane": "browser",
+      "status": "passed",
+      "evidence": "Desktop 1280x800 landing via public preview ingress: hero-title/nav-login-button/nav-register-button visible, zero 'demo' text occurrences, no horizontal overflow, cross-checked GET /api/ via page.request -> 200 data_mode=memory."
+    },
+    {
+      "criterion": "Original Clerk access — fail-closed honesty in the real running app",
+      "name": "test_tscheck_clerk_fail_closed_honest_state.py",
+      "lane": "backend",
+      "status": "passed",
+      "evidence": "GET /api/clerk/config -> 200 {enabled:false, publishable_key:'', proxy_url:''} given the known-invalid original key pair; GET /api/admin/overview with forged bearer -> 401/403/503; POST /api/me/onboarding unauthenticated -> 401. 3 tests passed. Does NOT attempt to fix/replace the original keys."
+    },
+    {
+      "criterion": "Original Clerk access — honest UI state, not blank page",
+      "name": "sign-in-honest-error-not-blank",
+      "lane": "browser",
+      "status": "passed",
+      "evidence": "/sign-in renders auth-unavailable testid with 'not configured correctly or is unavailable' message (not blank); /app protected route redirects to /sign-in and shows the same honest message. Real signup/login/admin-identity E2E is NOT exercised and is reported BLOCKED (original keys rejected 401, user skipped correction) — not claimed passing."
+    },
+    {
+      "criterion": "Harvest photos, search, offers, revisions, cross-role state",
+      "name": "test_tscheck_harvest_photos_offer_dispatch_review.py",
+      "lane": "backend",
+      "status": "passed",
+      "evidence": "MOCKED IDENTITY (isolated ASGI, own STATE). Requirement blocked pre-verification (403); admin verify -> trader_verification=verified; listing with photo created & discoverable by search; offer -> counter -> accept (own-last-move accept correctly 403, duplicate accept 409); unrelated farmer GET offer -> 404; exactly 1 deal, qty/price match accepted revision; listing available_qty_kg reserved exactly once (5000->3000); unrelated farmer PATCH deal -> 404; farmer dispatch -> in_fulfilment, farmer cannot self-complete (404); trader complete -> completed; 1 review allowed, duplicate (409) and non-participant (404) rejected. 1 test passed."
+    },
+    {
+      "criterion": "Collective supply consistency (pools)",
+      "name": "test_tscheck_collective_supply_pool_consistency.py",
+      "lane": "backend",
+      "status": "passed",
+      "evidence": "MOCKED IDENTITY. Interest (3000+3000) does not reserve (committed_qty_kg=0); commit blocked before trader invite (409); after invite, farmer A commits 3000 (committed=3000); farmer B overcommit of 3500 against 3000 remaining rejected (409), exact 3000 succeeds -> target_reached; trader confirm creates exactly 2 deals of 3000 each at target_price 1600; re-confirm rejected (409). Second test: close blocked (409) while a commitment is outstanding; withdraw releases listing qty (2000 restored); close then succeeds (200). 2 tests passed. Used crop_id=1 (Onion), district_id=1 (Nashik) per seed_facts."
+    },
+    {
+      "criterion": "Storage facility photos, proposal, booking, intake/release/capacity",
+      "name": "test_tscheck_storage_booking_intake_release_capacity.py",
+      "lane": "backend",
+      "status": "passed",
+      "evidence": "MOCKED IDENTITY. Facility+photo pending until admin approval (not discoverable before); booking requested -> pending_kg=4000/reserved_kg=0 (no reservation); manager suggest changed qty/dates -> changes_proposed, still reserved_kg=0; farmer accept-change -> requested@3500; manager approve -> reserved_kg=3500, occupied_kg=0; over-intake (4000 on 3500 approved) rejected 409; intake 3500 -> occupied_kg=3500; inspection poor condition -> alert generated; partial release 1500 -> partially_released; complete blocked while qty remains (409); full release -> released (0kg); complete -> completed (200); unrelated manager cannot see booking / cannot edit facility (404). 1 test passed. No physical/sensor claims made — only recorded manual data."
+    },
+    {
+      "criterion": "Owner-entered business directory, recipient connections, messages, ratings",
+      "name": "test_tscheck_business_directory_connections_reviews.py",
+      "lane": "backend",
+      "status": "passed",
+      "evidence": "MOCKED IDENTITY. Owner-published business shows verification='Owner-entered · not independently verified', average_rating null initially; farmer connection request created; requester cannot accept own request (404); admin cannot impersonate recipient (404); only recipient (owner) accepts; third party denied thread read/write (404) both before and after messages exist; both participants message successfully; only recipient completes (requester attempt -> 404); one review allowed (duplicate 409, non-requester/self 404, non-participant 404); directory listing shows average_rating=5, review_count=1 with author/date fields present. 1 test passed."
+    },
+    {
+      "criterion": "Groq, deterministic calculator, crop reference and voice",
+      "name": "test_tscheck_groq_calculator_reference_voice.py",
+      "lane": "backend",
+      "status": "flaky",
+      "evidence": "5 of 5 tests passed on rerun. /api/calc/sell-vs-store output byte-for-byte matches lib.calc.sell_vs_store() for the same inputs, including the 'estimates, not guaranteed returns' disclosure labels; per-user last calculation isolated. Crop reference: draft not shown via GET /crops/{id}/guidance until POST .../verify, then shown with real source_name attributed. scoped() (routers.workspace_ai) directly verified to strip email/phone/photos keys and to exclude an offer the test user is not party to. LIVE Groq chat (English + Marathi) and LIVE Groq Whisper transcription (real backend/tests/fixtures/tscheck_speech_en.wav) both succeeded, persisting the assistant reply to the user's own message history. GROQ_API_KEY value itself was never read/printed. First attempt hit a live-provider 429 (Groq account-level rate limit) on back-to-back calls — a provider throttle, not an app bug; passed cleanly on retry after a short wait."
+    },
+    {
+      "criterion": "UI wiring, navigation resilience and forms",
+      "name": "registration-role-select-and-mobile-resilience",
+      "lane": "browser",
+      "status": "flaky",
+      "evidence": "Passed on retry. /sign-up role picker (farmer/trader/storage_manager) toggles aria-pressed correctly and still shows the honest auth-unavailable state (not a blank/crashed form); zero horizontal overflow at 1280x800 and 390x844 (mobile); landing and signup both render cleanly at mobile viewport; unknown route falls back to landing without a crash. First attempt failed with a Vite HMR 'Failed to load src/main.tsx' overlay coinciding with concurrent application file edits happening mid-session (stale DemoAccess import errors observed in frontend logs at that same window); current Landing.tsx has no DemoAccess reference and the check passed cleanly once the dev server settled."
+    }
+  ],
+  "bugs": [],
+  "action_items": [
+    "Real authenticated Clerk signup/login/logout/all-role browser E2E remains BLOCKED: the original ORIGINAL_CLERK_PUBLISHABLE_KEY/SECRET_KEY are confirmed invalid (401/key-format mismatch) and the user explicitly skipped correction. No new Clerk app/users were created and none should be, per instructions. This is reported as blocked, not passed.",
+    "Real browser microphone capture and audio playback for the voice assistant remain unverified/BLOCKED. Only the server-side transcription pipeline was proven, using the real backend/tests/fixtures/tscheck_speech_en.wav fixture against the live Groq Whisper endpoint — this is not proof of hardware/browser microphone capture.",
+    "Pre-existing browser checks from a prior demo-login architecture (cold-storage-booking-approval-and-manager-photos, collective-supply-multi-farmer-pool, db-free-landing-and-demo-entry, harvest-photo-and-offer-negotiation, room-join-roles-and-isolation) are stale now that /demo/login and the Demo adapter have been removed; they were not re-run this iteration and should be considered obsolete/candidates for cleanup rather than failures.",
+    "Observed transient dev-server instability during this session (brief 'DemoAccess' import errors and a 'Failed to load src/main.tsx' Vite overlay) coinciding with concurrent application edits in progress; both affected checks passed cleanly on immediate retry once the dev server stabilized — recorded as flaky, not application bugs."
+  ],
+  "retest_needed": true
+>>>>>>> Sanjay
 }

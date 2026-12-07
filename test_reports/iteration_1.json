@@ -1,4 +1,5 @@
 {
+<<<<<<< HEAD
   "summary": "FarmGrow preview recovery verification: backend (greenlet/Postgres fix) + redesigned public landing page acceptance matrix (8 criteria) exercised with 9 browser checks + 1 new backend test file (existing 31 backend tests also re-verified green).",
   "passed": 10,
   "failed": 0,
@@ -85,5 +86,114 @@
     "Confirmed demo auth header convention is 'Authorization: Demo <token>' (not 'Bearer') — this is intentional per clerk_auth.py/lib/authz.py current_member(), distinguishing demo HS256 tokens from real Clerk RS256 session tokens. No bug; documented here since it is easy to misdiagnose as broken demo login when using the wrong header scheme.",
     "No MongoDB/third-party integrations in scope for this app (Postgres + Clerk only); integration_testing_instructions block was empty, so no separate integration lane was run beyond Clerk auth-route navigation and Postgres-backed demo API checks already covered above.",
     "Ran the primary landing-page browser check against the public ingress URL (https://farmgrow-dev--13vfdb4h.preview.emergentagent.com) as required; all other browser checks also targeted that same ingress URL since the SPA is served from the same origin; backend tests ran against localhost:8001 per the template contract."
+=======
+  "iteration": 1,
+  "mode": "generate",
+  "summary": "Retest of the demo-UI/503 incident remediation. Public preview loads cleanly with no demo UI and no /api/demo/login call; Clerk sign-in renders correctly; the demo route is 404 and forged legacy Demo-token headers are rejected generically; CORS allows only the configured origins; .env files are untracked and no secrets leak via API. One real regression found: Postgres's alembic_version row (f49a3e9b8c42) does not match any revision in backend/alembic/versions (head 02a595675db8), so `alembic current`/`upgrade` fail - DB is in a state Alembic cannot resolve.",
+  "passed": 10,
+  "failed": 1,
+  "flaky": 0,
+  "blocked": 0,
+  "test_error": 0,
+  "retest_needed": true,
+  "checks": [
+    {
+      "criterion": "Public preview no longer fails from stale demo UI",
+      "name": "public-preview-no-demo-no-errors",
+      "lane": "browser",
+      "status": "passed",
+      "evidence": "Loaded https://voice-farmgrow--3qlwp2af.preview.emergentagent.com/ - landing-title visible, zero [data-testid*=demo] elements, no /api/demo/login call, no console errors, no non-benign failed requests, body has no 'data could not be loaded'."
+    },
+    {
+      "criterion": "Clerk sign-in still initializes correctly",
+      "name": "sign-in-clerk-initializes",
+      "lane": "browser",
+      "status": "passed",
+      "evidence": "Direct load of /sign-in on the preview host rendered Clerk's .cl-rootBox form with an email/identifier input; no landing-page fallback, no 'data could not be loaded'."
+    },
+    {
+      "criterion": "Removed demo route and token path stay blocked (route 404)",
+      "name": "test_tscheck_demo_route_and_token_blocked.py::test_demo_login_route_removed",
+      "lane": "backend",
+      "status": "passed",
+      "evidence": "POST http://localhost:8001/api/demo/login -> 404 {\"detail\":\"Not Found\"}"
+    },
+    {
+      "criterion": "Forged/malformed Authorization: Demo header gets generic unauthenticated handling",
+      "name": "test_tscheck_demo_route_and_token_blocked.py::test_forged_demo_header_rejected_generically / test_malformed_demo_header_on_protected_route_rejected",
+      "lane": "backend",
+      "status": "passed",
+      "evidence": "GET /api/me and GET /api/notifications with Authorization: Demo <forged/malformed> -> 404 {\"detail\":\"Not Found\"} (routers/demo.py now a no-op compat shim: same_world always true, guard_demo no-op; no demo-specific session or role string returned)."
+    },
+    {
+      "criterion": "CORS allows the configured preview/localhost origins only",
+      "name": "test_tscheck_cors_restricted_to_allowed_origins.py::test_allowed_origin_gets_explicit_cors_header",
+      "lane": "backend",
+      "status": "passed",
+      "evidence": "GET /api/ with Origin: https://voice-farmgrow--3qlwp2af.preview.emergentagent.com -> access-control-allow-origin echoed exactly; CORS_ORIGINS env = 'http://localhost:3000,https://voice-farmgrow--3qlwp2af.preview.emergentagent.com'."
+    },
+    {
+      "criterion": "CORS rejects an unrelated foreign origin",
+      "name": "test_tscheck_cors_restricted_to_allowed_origins.py::test_foreign_origin_gets_no_permissive_cors_header",
+      "lane": "backend",
+      "status": "passed",
+      "evidence": "GET /api/ with Origin: https://evil-attacker-example.com -> 200 body but no access-control-allow-origin header at all (not '*', not the foreign origin)."
+    },
+    {
+      "criterion": "Backend health endpoint",
+      "name": "test_tscheck_backend_db_alembic_healthy.py::test_api_root_health",
+      "lane": "backend",
+      "status": "passed",
+      "evidence": "GET /api/ -> 200 {\"message\":\"FarmGrow API\",\"status\":\"ok\"}"
+    },
+    {
+      "criterion": "PostgreSQL reachable",
+      "name": "test_tscheck_backend_db_alembic_healthy.py::test_postgres_reachable_via_db_backed_endpoint",
+      "lane": "backend",
+      "status": "passed",
+      "evidence": "GET /api/prices -> 200, JSON list returned from market_prices table (real DB round trip)."
+    },
+    {
+      "criterion": "Alembic has the current applied migration",
+      "name": "test_tscheck_backend_db_alembic_healthy.py::test_alembic_current_matches_head",
+      "lane": "backend",
+      "status": "failed",
+      "evidence": "`python -m alembic current` (cwd=/app/backend) -> 'ERROR [alembic.util.messaging] Can't locate revision identified by 'f49a3e9b8c42'' / 'FAILED: Can't locate revision...'. `alembic heads` -> 02a595675db8 (head, 'assistant meta'). The DB's alembic_version table (confirmed via direct SQL SELECT) holds f49a3e9b8c42, a revision absent from backend/alembic/versions/ (0875dd51ffca, 59b1aeebfb7c, 02a595675db8). Alembic cannot resolve or upgrade the schema from this state."
+    },
+    {
+      "criterion": "No real .env git-tracked / .gitignore excludes env files",
+      "name": "test_tscheck_env_files_not_tracked_no_secrets_exposed.py::test_no_real_env_file_is_git_tracked / test_gitignore_excludes_env_files",
+      "lane": "backend",
+      "status": "passed",
+      "evidence": "`git ls-files` contains only backend/.env.example, no real backend/.env or frontend/.env tracked; `git status --porcelain` shows backend/.env and frontend/.env as deleted-from-index (D); .gitignore contains .env, .env.*, backend/.env, frontend/.env."
+    },
+    {
+      "criterion": "No secret values surfaced in API output",
+      "name": "test_tscheck_env_files_not_tracked_no_secrets_exposed.py::test_no_secret_values_in_api_output",
+      "lane": "backend",
+      "status": "passed",
+      "evidence": "GET /api/ and /api/clerk/config bodies contain only the public Clerk publishable key (pk_test_...); no secret_key/sk_test_/sk_live_/DATABASE_URL/postgresql+asyncpg substrings present."
+    }
+  ],
+  "bugs": [
+    {
+      "severity": "medium",
+      "criterion": "Backend and database remain healthy (Alembic has the current applied migration)",
+      "description": "The application's PostgreSQL database has alembic_version='f49a3e9b8c42', a revision that does not exist anywhere in backend/alembic/versions/ (current history: 0875dd51ffca -> 59b1aeebfb7c -> 02a595675db8 head). Running `alembic current` or `alembic upgrade head` fails with 'Can't locate revision identified by f49a3e9b8c42'. The live app itself still serves requests fine (FastAPI's lifespan does not call Alembic at runtime), so there is no user-visible outage, but the migration chain is unresolvable until the DB's alembic_version row is corrected (e.g. `alembic stamp head` after confirming the schema already matches, or a manual UPDATE of alembic_version) — any future `alembic upgrade` will fail until this stale pointer is fixed.",
+      "evidence": "pytest tests/test_tscheck_backend_db_alembic_healthy.py::test_alembic_current_matches_head FAILED; raw `alembic current` output: 'ERROR ... Can'\\''t locate revision identified by '\\''f49a3e9b8c42'\\'''; direct SQL `SELECT version_num FROM alembic_version` returned [('f49a3e9b8c42',)]."
+    }
+  ],
+  "action_items": [
+    {
+      "type": "bug_followup",
+      "severity": "medium",
+      "description": "Fix the DB's alembic_version stale pointer (f49a3e9b8c42 is not in backend/alembic/versions/). Likely remediation: confirm current schema matches head 02a595675db8 and run `alembic stamp head`, or correct the row directly. This predates the demo-UI incident fix (seed_facts state Alembic was 'healthy before this test', suggesting the drift is either pre-existing or introduced incidentally) — re-run `test_tscheck_backend_db_alembic_healthy.py` after the fix."
+    }
+  ],
+  "notes": [
+    "spec_deviations acknowledged: zero DB users exist pending Clerk QA account verification, so no authenticated business workflow (farmer/trader/storage_manager/admin dashboards, offers, bookings) was exercised in this retest - only the public preview, Clerk sign-in init, demo-removal security, CORS, backend/DB health, and env-tracking remediation per the acceptance_matrix.",
+    "Pre-existing browser checks from an earlier iteration (demo-shortcut-*, landing-no-demo-entry-points, public-auth-routes-load-without-errors, etc.) were left untouched/not re-run since they are not new criteria for this briefing and mode is 'generate' for this incident's specific matrix; they remain available under existing_checks for a future retest pass.",
+    "The first inline run of public-preview-no-demo-no-errors against the public preview host surfaced ERR_ABORTED on duplicate /api/clerk/config fetches and a cdn-cgi bot-challenge script request; confirmed benign (curl to /api/clerk/config returns 200, screenshot shows the landing page rendered correctly with no errors) and excluded ERR_ABORTED cancellations from the failure criteria - not classified as a bug."
+>>>>>>> Sanjay
   ]
 }

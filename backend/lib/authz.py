@@ -11,20 +11,20 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.concurrency import run_in_threadpool
 
-from clerk_auth import require_user
+from clerk_auth import require_user, _secret_key, _publishable_key
 from lib.db import get_session
 from models.orm import TraderProfile, User
 
 ROLES = ["admin", "storage_manager", "trader", "farmer"]
 SELF_SERVE_ROLES = {"farmer", "trader", "storage_manager"}
-ENV = "live" if os.environ.get("CLERK_PUBLISHABLE_KEY", "").startswith("pk_live_") else "preview"
+ENV = "live" if _publishable_key().startswith("pk_live_") else "preview"
 
 
 def _clerk_profile(clerk_user_id: str) -> dict:
     """One Clerk lookup on first sign-in only: primary email, name, and verified-admin check."""
     r = requests.get(
         f"https://api.clerk.com/v1/users/{clerk_user_id}", timeout=10,
-        headers={"Authorization": f"Bearer {os.environ['CLERK_SECRET_KEY']}", "User-Agent": "emergent-app"},
+        headers={"Authorization": f"Bearer {_secret_key()}", "User-Agent": "emergent-app"},
     )
     r.raise_for_status()
     data = r.json()
@@ -58,6 +58,8 @@ async def current_member(request: Request, s: AsyncSession = Depends(get_session
             member = (await s.execute(select(User).where(User.clerk_user_id == uid))).scalar_one()
     if member.status == "suspended":
         raise HTTPException(403, "Your account is suspended. Contact FarmGrow support.")
+    if member.is_demo:
+        raise HTTPException(403, "This legacy account cannot access the application")
     return member
 
 

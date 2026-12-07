@@ -671,38 +671,6 @@ class ManagerDashboardOut(BaseModel):
     open_alerts: int
 
 
-# ---------------------------------------------------------------- prices
-class PriceOut(ORM):
-    id: str
-    crop_id: int
-    market_id: int
-    variety: str
-    price_date: date
-    min_price: float
-    max_price: float
-    modal_price: float
-    source: str
-    source_ref: str | None
-    last_updated_at: datetime
-
-
-class PriceIn(BaseModel):
-    crop_id: int
-    market_id: int
-    variety: str = Field(default="", max_length=80)
-    price_date: date
-    min_price: float = Field(gt=0, le=1_000_000)
-    max_price: float = Field(gt=0, le=1_000_000)
-    modal_price: float = Field(gt=0, le=1_000_000)
-    source_ref: str = Field(min_length=3, max_length=300)
-
-    @model_validator(mode="after")
-    def _order(self):
-        if not (self.min_price <= self.modal_price <= self.max_price):
-            raise ValueError("Prices must satisfy min <= modal <= max")
-        return self
-
-
 # ---------------------------------------------------------------- notifications / admin / dashboard
 class NotificationOut(ORM):
     id: str

@@ -82,23 +82,6 @@ class CropReference(Base, TimestampMixin):
     verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
-class MarketPrice(Base):
-    __tablename__ = "market_prices"
-    __table_args__ = (UniqueConstraint("crop_id", "market_id", "variety", "price_date", "source", name="uq_price"),)
-    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
-    crop_id: Mapped[int] = mapped_column(ForeignKey("crops.id"), index=True)
-    market_id: Mapped[int] = mapped_column(ForeignKey("markets.id"), index=True)
-    variety: Mapped[str] = mapped_column(String(80), default="")
-    price_date: Mapped[date] = mapped_column(Date, index=True)
-    min_price: Mapped[float] = mapped_column(Money)
-    max_price: Mapped[float] = mapped_column(Money)
-    modal_price: Mapped[float] = mapped_column(Money)
-    source: Mapped[str] = mapped_column(String(20))  # agmarknet | admin_entered | demo
-    source_ref: Mapped[str | None] = mapped_column(String(300))
-    entered_by: Mapped[str | None] = mapped_column(ForeignKey("users.id"))
-    last_updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
-
-
 # ---------------------------------------------------------------- identity
 class User(Base, TimestampMixin):
     __tablename__ = "users"

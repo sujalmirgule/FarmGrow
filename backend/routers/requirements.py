@@ -6,7 +6,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from lib.authz import current_member, require_role, require_verified_trader
 from lib.db import get_session
-from routers.demo import guard_demo, same_world
 from lib.helpers import ensure_crop, names_for, not_found
 from lib.media import media_map
 from models.orm import (
@@ -65,7 +64,7 @@ async def my_requirements(m: User = Depends(require_role("trader")), s: AsyncSes
 async def browse_requirements(crop_id: int | None = None, collective: bool | None = None,
                               m: User = Depends(current_member), s: AsyncSession = Depends(get_session)):
     q = select(BuyerRequirement).where(BuyerRequirement.status == "open", BuyerRequirement.delivery_to >= date.today(),
-                                       same_world(BuyerRequirement.is_demo, m))
+                                       BuyerRequirement.is_demo.is_(False))
     if crop_id:
         q = q.where(BuyerRequirement.crop_id == crop_id)
     if collective is not None:
@@ -136,11 +135,11 @@ async def requirement_matches(req_id: str, m: User = Depends(require_role("trade
         raise not_found()
     minq = req.min_contribution_kg or 0
     listings = (await s.execute(select(HarvestListing).where(
-        HarvestListing.crop_id == req.crop_id, HarvestListing.status == "active", same_world(HarvestListing.is_demo, m)))).scalars().all()
+        HarvestListing.crop_id == req.crop_id, HarvestListing.status == "active", HarvestListing.is_demo.is_(False)))).scalars().all()
     decls = (await s.execute(select(HarvestDeclaration).where(
         HarvestDeclaration.crop_id == req.crop_id, HarvestDeclaration.status == "declared",
         HarvestDeclaration.visible_to_buyers.is_(True), HarvestDeclaration.expected_to >= date.today(),
-        same_world(HarvestDeclaration.is_demo, m)))).scalars().all()
+        HarvestDeclaration.is_demo.is_(False)))).scalars().all()
     names = await names_for(s, {x.farmer_id for x in listings} | {d.farmer_id for d in decls})
     listing_media = await media_map(s, "listing", [x.id for x in listings])
     declaration_media = await media_map(s, "declaration", [d.id for d in decls])
@@ -176,7 +175,7 @@ async def listing_matches(listing_id: str, m: User = Depends(require_role("farme
     avail = x.total_qty_kg - x.committed_qty_kg
     reqs = (await s.execute(select(BuyerRequirement).where(
         BuyerRequirement.crop_id == x.crop_id, BuyerRequirement.status == "open",
-        BuyerRequirement.delivery_to >= date.today(), same_world(BuyerRequirement.is_demo, m)))).scalars().all()
+        BuyerRequirement.delivery_to >= date.today(), BuyerRequirement.is_demo.is_(False)))).scalars().all()
     names = await names_for(s, {r.trader_id for r in reqs})
     out = []
     for r in reqs:

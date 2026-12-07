@@ -5,7 +5,8 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { CapacityBar, CropSelect, DemoBadge, DistrictSelect, EmptyState, Field, NativeSelect, PageHeader, StatusBadge, ToneBadge } from "@/components/common";
+import { CapacityBar, CropSelect, DistrictSelect, EmptyState, Field, NativeSelect, PageHeader, StatusBadge, ToneBadge } from "@/components/common";
+import Conversation from "@/components/Conversation";
 import { apiGet, apiPost } from "@/lib/api";
 import { addDaysIso, fmtDate, inr, num, tonne, todayIso } from "@/lib/format";
 import { useAction } from "@/hooks/useAction";
@@ -14,6 +15,8 @@ import { MediaGallery } from "@/components/MediaGallery";
 import { MapPin, Navigation } from "lucide-react";
 import { approximateDistanceKm, directionsUrl } from "@/lib/maps";
 import type { Booking, Facility, Lot, StorageLife } from "@/types/api";
+import { PhotoGallery } from "@/components/Photos";
+import { ReviewButton } from "@/components/Reviews";
 
 export function LifeBadge({ life }: { life: StorageLife | null }) {
   const { t } = useTranslation();
@@ -99,9 +102,16 @@ export default function Storage() {
           <div className="grid gap-4 md:grid-cols-2">
             {facilities.map(({ facility: f, distance }) => (
               <div key={f.id} className="rounded-xl border bg-card p-4" data-testid={`facility-card-${f.id}`}>
+<<<<<<< HEAD
                 <div className="flex flex-wrap items-center gap-2"><h3 className="font-heading font-semibold">{f.name}</h3><ToneBadge tone="blue">{t(`storage.facilityType.${f.facility_type}`)}</ToneBadge><DemoBadge show={f.is_demo} /></div>
                 <p className="text-sm text-muted-foreground">{f.village}, {f.city}, {ref.district(f.district_id)} · {f.address} · {f.pincode}</p>
                 {distance != null && <p className="mt-1 text-xs text-muted-foreground" data-testid={`facility-distance-${f.id}`}>Approx. {distance.toFixed(1)} km away (straight line)</p>}
+=======
+                <PhotoGallery photos={f.photos} id={`storage-facility-${f.id}`} />
+                <div className="flex flex-wrap items-center gap-2"><h3 className="font-heading font-semibold">{f.name}</h3><ToneBadge tone="blue">{t(`storage.facilityType.${f.facility_type}`)}</ToneBadge></div>
+                <p className="text-sm text-muted-foreground">{ref.district(f.district_id)} · {f.address}</p>
+                <p className="mt-1 text-xs text-muted-foreground" data-testid={`facility-crop-guidance-${f.id}`}>Supported crops: {f.supported_crop_ids?.map(c=>ref.crop(c)).join(', ') || 'Ask the manager'}. Room temperatures are manager-entered setpoints, not live sensor readings or crop recommendations.</p>
+>>>>>>> Sanjay
                 <p className="mt-1 text-sm">{t("storage.rate")}: <b>{inr(f.rate_per_tonne_month)}</b>{t("unit.perTonneMonth")} · {t("storage.minDuration", { n: f.min_duration_days })}</p>
                 {f.capacity && <div className="mt-3"><CapacityBar cap={f.capacity} testid={`facility-capacity-${f.id}`} /></div>}
                 <MediaGallery images={f.images} entityType="facility" entityId={f.id} label="Facility photos" />
@@ -116,9 +126,17 @@ export default function Storage() {
             <div key={b.id} className="flex flex-col gap-2 rounded-xl border bg-card p-4 sm:flex-row sm:items-center" data-testid={`my-booking-${b.id}`}>
               <div className="flex-1"><div className="flex flex-wrap items-center gap-2"><span className="font-semibold">{b.facility_name}</span><StatusBadge status={b.status} /></div>
                 <div className="text-sm text-muted-foreground">{ref.crop(b.crop_id)} · {tonne(b.qty_kg)} · {fmtDate(b.start_date)} – {fmtDate(b.end_date)} · {t("storage.estimate")} {inr(b.estimated_cost)}</div>
+<<<<<<< HEAD
                 {b.facility_address && <div className="mt-1 text-xs text-muted-foreground">{b.facility_address}{b.facility_contact_phone ? ` · ${b.facility_contact_phone}` : ""}</div>}{b.decision_note && <div className="text-xs">{b.decision_note}</div>}</div>
               {directionsUrl(b.facility_latitude, b.facility_longitude) && <a href={directionsUrl(b.facility_latitude, b.facility_longitude)!} target="_blank" rel="noreferrer" data-testid={`booking-directions-${b.id}`} className="inline-flex h-9 items-center gap-2 rounded-md border px-3 text-sm font-medium hover:bg-muted"><Navigation className="size-4" />Get directions</a>}
               {(b.status === "requested" || (b.status === "approved" && b.received_qty_kg === 0)) && <Button size="sm" variant="ghost" onClick={() => cancel.mutate(b.id)} data-testid={`my-booking-cancel-${b.id}`}>{t("storage.cancel")}</Button>}
+=======
+                {b.decision_note && <div className="text-xs">{b.decision_note}</div>}</div>
+              {(b.status === "requested" || b.status==='changes_proposed' || (b.status === "approved" && b.received_qty_kg === 0)) && <Button size="sm" variant="ghost" onClick={() => cancel.mutate(b.id)} data-testid={`my-booking-cancel-${b.id}`}>{t("storage.cancel")}</Button>}
+              {b.suggested_change&&<BookingProposal booking={b}/>}
+              {b.status === 'completed' && <ReviewButton transactionId={b.id} />}
+              <Conversation kind="booking" id={b.id}/>
+>>>>>>> Sanjay
             </div>
           ))}
         </TabsContent>
@@ -137,3 +155,5 @@ export default function Storage() {
     </div>
   );
 }
+
+function BookingProposal({booking:b}:{booking:Booking}){const accept=useAction(()=>apiPost(`/storage/bookings/${b.id}/accept-change`),'Revised request sent for manager approval');const c=b.suggested_change;if(!c)return null;return <div className="rounded-lg bg-blue-50 p-3 text-sm" data-testid={`booking-proposal-${b.id}`}><p>{c.qty_kg} kg · {c.start_date} – {c.end_date}</p><p>{c.note}</p><Button size="sm" className="mt-2" disabled={accept.isPending} data-testid={`booking-accept-change-${b.id}`} onClick={()=>accept.mutate(undefined)}>Agree & request approval</Button></div>}

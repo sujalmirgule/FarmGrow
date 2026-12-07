@@ -8,7 +8,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { CropSelect, DemoBadge, DistrictSelect, EmptyState, Field, NativeSelect, PageHeader, PoolProgress, StatusBadge, ToneBadge } from "@/components/common";
+import { CropSelect, DistrictSelect, EmptyState, Field, NativeSelect, PageHeader, PoolProgress, StatusBadge, ToneBadge } from "@/components/common";
 import { MatchList } from "@/components/MatchList";
 import { OfferDialog } from "@/components/OfferDialog";
 import { apiGet, apiPost } from "@/lib/api";
@@ -22,17 +22,18 @@ function RequirementDialog({ open, onOpenChange }: { open: boolean; onOpenChange
   const me = useMe().data;
   const [f, setF] = useState({ crop_id: "", variety: "", grade: "", required_qty_kg: "", min_contribution_kg: "", target_price_per_qtl: "", delivery_district_id: String(me?.district_id ?? ""), delivery_from: "", delivery_to: "", notes: "" });
   const [collective, setCollective] = useState(false);
+  const [range,setRange]=useState({min:'',max:''});
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => setF({ ...f, [k]: e.target.value });
   const save = useAction((b: object) => apiPost<Requirement>("/requirements", b), t("req.new"), () => onOpenChange(false));
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-lg bg-white" data-testid="requirement-dialog">
+      <DialogContent className="max-h-[90vh] overflow-y-auto max-w-lg bg-white" data-testid="requirement-dialog">
         <DialogHeader><DialogTitle>{t("req.new")}</DialogTitle></DialogHeader>
         <form id="req-form" className="grid gap-3 sm:grid-cols-2" onSubmit={(e) => {
           e.preventDefault();
           save.mutate({ crop_id: Number(f.crop_id), variety: f.variety || null, grade: f.grade || null, required_qty_kg: Number(f.required_qty_kg),
             min_contribution_kg: f.min_contribution_kg ? Number(f.min_contribution_kg) : null, target_price_per_qtl: f.target_price_per_qtl ? Number(f.target_price_per_qtl) : null,
-            delivery_district_id: Number(f.delivery_district_id), delivery_from: f.delivery_from, delivery_to: f.delivery_to, allow_collective: collective, notes: f.notes || null });
+            delivery_district_id: Number(f.delivery_district_id), delivery_from: f.delivery_from, delivery_to: f.delivery_to, allow_collective: collective, notes: f.notes || null,price_min_per_qtl:range.min?Number(range.min):null,price_max_per_qtl:range.max?Number(range.max):null });
         }}>
           <Field label={t("common.crop")}><CropSelect value={f.crop_id} onChange={(v) => setF({ ...f, crop_id: v })} testid="req-crop-select" /></Field>
           <Field label={`${t("common.variety")} (${t("common.optional")})`}><Input value={f.variety} onChange={set("variety")} data-testid="req-variety-input" /></Field>
@@ -42,6 +43,7 @@ function RequirementDialog({ open, onOpenChange }: { open: boolean; onOpenChange
           </Field>
           <Field label={`${t("req.target")}${collective ? "" : ` (${t("common.optional")})`}`}><Input required={collective} type="number" min="1" value={f.target_price_per_qtl} onChange={set("target_price_per_qtl")} data-testid="req-price-input" /></Field>
           <Field label={`${t("req.minContribution")} (${t("common.optional")})`}><Input type="number" min="1" value={f.min_contribution_kg} onChange={set("min_contribution_kg")} data-testid="req-min-input" /></Field>
+          <Field label="Minimum price ₹/quintal (optional)"><Input type="number" min="0" value={range.min} onChange={e=>setRange({...range,min:e.target.value})} data-testid="req-price-min"/></Field><Field label="Maximum price ₹/quintal (optional)"><Input type="number" min={range.min||'0'} value={range.max} onChange={e=>setRange({...range,max:e.target.value})} data-testid="req-price-max"/></Field>
           <Field label={t("req.deliveryFrom")}><Input required type="date" min={todayIso()} value={f.delivery_from} onChange={set("delivery_from")} data-testid="req-from-input" /></Field>
           <Field label={t("req.deliveryTo")}><Input required type="date" min={f.delivery_from || todayIso()} value={f.delivery_to} onChange={set("delivery_to")} data-testid="req-to-input" /></Field>
           <Field label={t("req.deliveryDistrict")}><DistrictSelect value={f.delivery_district_id} onChange={(v) => setF({ ...f, delivery_district_id: v })} testid="req-district-select" /></Field>
@@ -85,13 +87,14 @@ function RequirementCard({ r, children }: { r: Requirement; children?: React.Rea
           <div className="flex flex-wrap items-center gap-2">
             <span className="font-heading font-semibold">{ref.crop(r.crop_id)}</span>{r.variety && <span className="text-sm text-muted-foreground">{r.variety}</span>}
             {r.grade && <span className="text-xs font-semibold">{t("common.grade")} {r.grade}</span>}
-            <StatusBadge status={r.status} />{r.allow_collective && <ToneBadge tone="blue">{t("req.collectiveBadge")}</ToneBadge>}<DemoBadge show={r.is_demo} />
+            <StatusBadge status={r.status} />{r.allow_collective && <ToneBadge tone="blue">{t("req.collectiveBadge")}</ToneBadge>}
           </div>
           <div className="mt-1 text-sm text-muted-foreground">
             {qtl(r.required_qty_kg)} · {r.target_price_per_qtl ? `${inr(r.target_price_per_qtl)}${t("unit.perQtl")}` : "—"} · {ref.district(r.delivery_district_id)} · {fmtDate(r.delivery_from)} – {fmtDate(r.delivery_to)}
             {r.trader_name && <> · {t("req.by")} {r.trader_name}</>}
           </div>
           {r.notes && <p className="mt-1 text-sm">{r.notes}</p>}
+          {(r.price_min_per_qtl!=null||r.price_max_per_qtl!=null)&&<p className="mt-1 text-xs" data-testid={`req-price-range-${r.id}`}>Price range: {r.price_min_per_qtl!=null?inr(r.price_min_per_qtl):'Not specified'} – {r.price_max_per_qtl!=null?inr(r.price_max_per_qtl):'Not specified'} / quintal</p>}
           <div className="mt-2 text-xs text-muted-foreground">{t("req.contracted")}: <b className="text-foreground">{qtl(done)}</b></div>
         </div>
         <div className="flex flex-wrap gap-2">{children}</div>

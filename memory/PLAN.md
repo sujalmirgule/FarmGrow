@@ -1,4 +1,6 @@
-# FarmGrow — Technical Implementation Plan (v1, awaiting approval)
+# FarmGrow — Historical Technical Implementation Plan (v1)
+
+This is an archived proposal. Its market-price sections are superseded: the active FarmGrow application does not expose market-price pages, APIs, AI tools, or admin entry. The role specifications in `docs/` define the current MVP scope.
 
 Status: **PROPOSAL ONLY. No application code has been written.**
 Region: Maharashtra, India · Languages: English + Marathi · Form factor: responsive web (mobile → desktop)

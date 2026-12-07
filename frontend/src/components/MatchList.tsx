@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { DemoBadge, EmptyState, ToneBadge } from "@/components/common";
+import { EmptyState, ToneBadge } from "@/components/common";
 import { fmtDate, inr, qtl } from "@/lib/format";
 import { useReference } from "@/hooks/useData";
 import type { Match } from "@/types/api";
@@ -21,7 +21,6 @@ export function MatchList({ matches, loading, action }: { matches?: Match[]; loa
               <div className="flex flex-wrap items-center gap-2">
                 <span className="font-semibold">{m.counterparty_name ?? "—"}</span>
                 <ToneBadge tone={m.kind === "declaration" ? "blue" : "green"}>{m.kind === "declaration" ? t("req.expectedHarvest") : m.kind === "listing" ? t("req.listingKind") : t("nav.requirements")}</ToneBadge>
-                <DemoBadge show={m.is_demo} />
               </div>
               <div className="mt-0.5 text-sm text-muted-foreground">{ref.crop(m.crop_id)}{m.variety ? ` · ${m.variety}` : ""}{m.grade ? ` · ${m.grade}` : ""} · {qtl(m.qty_kg)} · {m.price_per_qtl ? `${inr(m.price_per_qtl)}${t("unit.perQtl")}` : "—"} · {ref.district(m.district_id)} · {fmtDate(m.date_from)}{m.date_to ? ` – ${fmtDate(m.date_to)}` : ""}</div>
               <div className="mt-2 flex flex-wrap gap-1.5">

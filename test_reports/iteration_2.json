@@ -1,4 +1,5 @@
 {
+<<<<<<< HEAD
   "summary": "Phase 3-4 acceptance matrix (Cloudinary media, cited crop-reference maturity estimation, scheduled alerts) exercised with 6 new backend test files + 1 pre-existing backend suite re-run + 2 new browser checks. A critical, reproducible bug was found in the Cloudinary signed-upload flow that blocks the entire media criterion end-to-end (backend and browser evidence agree). All other new criteria passed.",
   "passed": 6,
   "failed": 3,
@@ -89,5 +90,86 @@
     "No MongoDB/other third-party integration in scope beyond Cloudinary (covered above) and the Emergent-managed email/LLM paths, which were out of this phase's acceptance matrix and not re-tested.",
     "Fixture hygiene: all new backend tests use demo-login sessions (farmer/trader/storage_manager/admin fixtures added to tests/conftest.py) and create only tscheck-prefixed rows (listings, facilities, chambers, bookings, lots) via the API itself; the one real Cloudinary asset created during the (ultimately failing) upload test never persists because the upload itself is rejected by Cloudinary, so there is nothing to clean up provider-side. No seeded/global row was read, modified, or deleted.",
     "Backend test fixture image: a trivial 1x1 PNG at backend/tests/fixtures/tscheck_pixel.png, used only for the Cloudinary upload reproduction."
+=======
+  "iteration": 2,
+  "mode": "retest",
+  "summary": "Retest of the Alembic migration-chain regression reported in iteration_1. The missing revision chain b648cf18d7f2 -> c372e7a8b6d1 -> e893a0d4e5b7 -> f49a3e9b8c42 has been restored as non-destructive definitions in backend/alembic/versions/. `alembic current`, `alembic heads`, and `alembic upgrade head` all now resolve cleanly to f49a3e9b8c42 with no ERROR output. Schema reconciliation is confirmed non-destructive: media_assets table, trader_profiles GSTIN verification columns, and storage_facilities exact-location columns (latitude/longitude/google_maps_url) all remain present and queryable after upgrade; users table still has 0 rows (expected per spec_deviations, not a deletion). Public preview incident fixes remain intact: no demo UI/route, /api/ healthy, CORS restricted to configured origins only.",
+  "passed": 7,
+  "failed": 0,
+  "flaky": 0,
+  "blocked": 0,
+  "test_error": 0,
+  "retest_needed": false,
+  "checks": [
+    {
+      "criterion": "Alembic migration chain resolves current production-preview schema (alembic current/heads/upgrade head all succeed at f49a3e9b8c42)",
+      "name": "test_tscheck_alembic_migration_chain_nondestructive.py::test_alembic_current_heads_and_upgrade_all_resolve_to_expected_head",
+      "lane": "backend",
+      "status": "passed",
+      "evidence": "`alembic current` -> 'f49a3e9b8c42 (head)'; `alembic heads` -> 'f49a3e9b8c42 (head)'; `alembic upgrade head` -> clean run, no ERROR in combined stdout/stderr. `alembic history` shows the full restored chain: <base>->0875dd51ffca->59b1aeebfb7c->02a595675db8->b648cf18d7f2->c372e7a8b6d1->e893a0d4e5b7->f49a3e9b8c42(head)."
+    },
+    {
+      "criterion": "Alembic has the current applied migration (prior failing regression test)",
+      "name": "test_tscheck_backend_db_alembic_healthy.py::test_alembic_current_matches_head",
+      "lane": "backend",
+      "status": "passed",
+      "evidence": "Re-ran the exact test that failed in iteration_1 ('Can't locate revision identified by f49a3e9b8c42'). Now: 3 passed in 1.26s - no ERROR in `alembic current`, head_rev f49a3e9b8c42 found in current output."
+    },
+    {
+      "criterion": "Schema reconciliation is non-destructive (media_assets table + facility/GST extension columns remain present, no data reset)",
+      "name": "test_tscheck_alembic_migration_chain_nondestructive.py::test_schema_reconciliation_is_non_destructive",
+      "lane": "backend",
+      "status": "passed",
+      "evidence": "Direct asyncpg queries post-upgrade: media_assets table exists and SELECT count(*) succeeds (0 rows, table intact not dropped); trader_profiles has gstin/verification_status/verification_provider/verified_at columns; storage_facilities has latitude/longitude/google_maps_url columns; alembic_version row = f49a3e9b8c42."
+    },
+    {
+      "criterion": "Backend health endpoint still healthy",
+      "name": "test_tscheck_backend_db_alembic_healthy.py::test_api_root_health",
+      "lane": "backend",
+      "status": "passed",
+      "evidence": "GET /api/ -> 200 {\"message\":\"FarmGrow API\",\"status\":\"ok\"}"
+    },
+    {
+      "criterion": "Removed demo route and token path stay blocked",
+      "name": "test_tscheck_demo_route_and_token_blocked.py",
+      "lane": "backend",
+      "status": "passed",
+      "evidence": "Re-ran unchanged: all 3 tests in file passed - POST /api/demo/login -> 404; forged/malformed Authorization: Demo headers -> 404 generic handling."
+    },
+    {
+      "criterion": "CORS restricted to configured preview/local origins only",
+      "name": "test_tscheck_cors_restricted_to_allowed_origins.py",
+      "lane": "backend",
+      "status": "passed",
+      "evidence": "Re-ran unchanged: 2/2 passed - allowed origin echoed in access-control-allow-origin; foreign origin (evil-attacker-example.com) gets no CORS header."
+    },
+    {
+      "criterion": "Public preview has no demo launcher/request and loads cleanly",
+      "name": "public-preview-no-demo-no-errors",
+      "lane": "browser",
+      "status": "passed",
+      "evidence": "Re-ran persisted check by name against https://voice-farmgrow--3qlwp2af.preview.emergentagent.com - PASSED, zero console errors, landing-title visible, no [data-testid*=demo] elements."
+    },
+    {
+      "criterion": "Clerk sign-in still initializes correctly on public preview",
+      "name": "sign-in-clerk-initializes",
+      "lane": "browser",
+      "status": "passed",
+      "evidence": "Re-ran persisted check by name - PASSED, Clerk .cl-rootBox form rendered on /sign-in."
+    }
+  ],
+  "bugs": [],
+  "action_items": [
+    {
+      "type": "info",
+      "severity": "low",
+      "description": "Pre-existing tests test_tscheck_farmer_offer_on_requirement.py, test_tscheck_offer_negotiation_and_visibility.py, test_tscheck_cold_storage_booking_workflow.py, test_tscheck_role_isolation_manager_bookings.py (9 tests) still fail because they depend on the /api/demo/login route, which was intentionally removed by the prior preview-incident fix (confirmed as correct behavior per this briefing's matrix item 'no demo launcher or demo request'). These are out of scope for this migration retest and were not modified; they should be rewritten against real Clerk-authenticated sessions once the spec_deviations zero-user constraint is lifted. test_ai_tools.py also errors on import (pre-existing, unrelated to this retest's scope)."
+    }
+  ],
+  "notes": [
+    "All 3 acceptance_matrix criteria for this retest verified directly against the running backend/DB: (1) alembic current/heads/upgrade head all resolve to f49a3e9b8c42 with no errors, (2) media_assets table + facility (lat/long/google_maps_url) + GSTIN verification columns all intact post-upgrade with users table still at 0 rows (expected, not a deletion), (3) demo removal, /api/ health, and CORS restriction all re-confirmed intact.",
+    "spec_deviations acknowledged: 0 user records in DB pending real Clerk verification; no authenticated business-workflow coverage attempted in this retest, consistent with briefing.",
+    "Did not run seed/reset/migration-altering scripts beyond the read-only `alembic current/heads/upgrade head` commands explicitly required by the acceptance criterion itself; no data was created, deleted, or modified during this retest beyond the one new read-only test file added."
+>>>>>>> Sanjay
   ]
 }

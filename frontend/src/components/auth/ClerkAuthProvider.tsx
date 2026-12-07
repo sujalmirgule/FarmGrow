@@ -1,4 +1,6 @@
-import { useEffect, useState } from "react";
+import { Component, createContext, useContext } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { apiGet } from "@/lib/api";
 import { useNavigate } from "react-router-dom";
 import { ClerkProvider } from "@clerk/react";
 import { AuthTokenBridge } from "@/lib/session";
@@ -16,40 +18,29 @@ const appearance = {
 };
 
 interface ClerkConfig { enabled: boolean; publishable_key: string; proxy_url: string }
+const Availability = createContext(false);
+export const useClerkAvailable = () => useContext(Availability);
+const Status = createContext({loading:false, retry:()=>{}});
+export const useSignInStatus = () => useContext(Status);
 
-export default function ClerkAuthProvider({ children }: { children: React.ReactNode }) {
+class SignInBoundary extends Component<{children:React.ReactNode;fallback:React.ReactNode},{failed:boolean}> {
+  state={failed:false};
+  static getDerivedStateFromError(){return {failed:true};}
+  render(){return this.state.failed ? this.props.fallback : this.props.children;}
+}
+
+export default function ClerkAuthProvider({ children }: {
+  children: React.ReactNode;
+}) {
   const navigate = useNavigate();
-  const [config, setConfig] = useState<ClerkConfig | null>(null);
-  const [unavailable, setUnavailable] = useState(false);
-
-  useEffect(() => {
-    let cancelled = false;
-    const load = async (attempt = 0) => {
-      try {
-        const cfg = (await (await fetch("/api/clerk/config")).json()) as ClerkConfig;
-        if (cfg.enabled) {
-          if (!cancelled) setConfig(cfg);
-          return;
-        }
-      } catch {
-        /* retry below */
-      }
-      if (cancelled) return;
-      if (attempt >= 20) {
-        setUnavailable(true);
-        return;
-      }
-      setTimeout(() => load(attempt + 1), 1500);
-    };
-    void load();
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  if (unavailable) return <p style={{ padding: 24 }}>Sign-in is unavailable right now. Refresh the page to try again.</p>;
-  if (!config) return null;
+  const cfg = useQuery({ queryKey: ["clerk-config"], queryFn: () => apiGet<ClerkConfig>("/clerk/config"), retry: false, staleTime: 60_000 });
+  const config = cfg.data;
+  const fallback=<Status.Provider value={{loading:cfg.isPending,retry:()=>{void cfg.refetch();}}}><Availability.Provider value={false}>{children}</Availability.Provider></Status.Provider>;
+  // Public pages render even if the identity service or backend is unavailable.
+  if (!config?.enabled || cfg.isError) return fallback;
   return (
+    <SignInBoundary fallback={fallback}>
+    <Availability.Provider value={true}>
     <ClerkProvider
       publishableKey={config.publishable_key}
       proxyUrl={config.proxy_url || undefined}
@@ -62,8 +53,9 @@ export default function ClerkAuthProvider({ children }: { children: React.ReactN
       signUpFallbackRedirectUrl="/onboarding"
       afterSignOutUrl="/"
     >
-      <AuthTokenBridge />
-      {children}
+      <AuthTokenBridge>{children}</AuthTokenBridge>
     </ClerkProvider>
+    </Availability.Provider>
+    </SignInBoundary>
   );
 }
