@@ -6,7 +6,7 @@ import httpx
 
 from tests.conftest import BACKEND_URL
 
-PREVIEW_ORIGIN = "https://crop-connect-187--4e1f5c79.preview.emergentagent.com"
+PREVIEW_ORIGIN = "https://voice-farmgrow--3qlwp2af.preview.emergentagent.com"
 FOREIGN_ORIGIN = "https://evil-attacker-example.com"
 
 

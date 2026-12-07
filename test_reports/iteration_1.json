@@ -14,7 +14,7 @@
       "name": "public-preview-no-demo-no-errors",
       "lane": "browser",
       "status": "passed",
-      "evidence": "Loaded https://crop-connect-187--4e1f5c79.preview.emergentagent.com/ - landing-title visible, zero [data-testid*=demo] elements, no /api/demo/login call, no console errors, no non-benign failed requests, body has no 'data could not be loaded'."
+      "evidence": "Loaded https://voice-farmgrow--3qlwp2af.preview.emergentagent.com/ - landing-title visible, zero [data-testid*=demo] elements, no /api/demo/login call, no console errors, no non-benign failed requests, body has no 'data could not be loaded'."
     },
     {
       "criterion": "Clerk sign-in still initializes correctly",
@@ -42,7 +42,7 @@
       "name": "test_tscheck_cors_restricted_to_allowed_origins.py::test_allowed_origin_gets_explicit_cors_header",
       "lane": "backend",
       "status": "passed",
-      "evidence": "GET /api/ with Origin: https://crop-connect-187--4e1f5c79.preview.emergentagent.com -> access-control-allow-origin echoed exactly; CORS_ORIGINS env = 'http://localhost:3000,https://crop-connect-187--4e1f5c79.preview.emergentagent.com'."
+      "evidence": "GET /api/ with Origin: https://voice-farmgrow--3qlwp2af.preview.emergentagent.com -> access-control-allow-origin echoed exactly; CORS_ORIGINS env = 'http://localhost:3000,https://voice-farmgrow--3qlwp2af.preview.emergentagent.com'."
     },
     {
       "criterion": "CORS rejects an unrelated foreign origin",

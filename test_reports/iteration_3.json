@@ -49,7 +49,7 @@
       "name": "public-preview-landing-no-regression-desktop",
       "lane": "browser",
       "status": "passed",
-      "evidence": "Ran against https://crop-connect-187--4e1f5c79.preview.emergentagent.com at 1440x900: 0 console errors, 0 responses >=400, 0px horizontal overflow, nav-workflow-link anchor sets #workflow and section becomes visible, 0 demo-labelled elements."
+      "evidence": "Ran against https://voice-farmgrow--3qlwp2af.preview.emergentagent.com at 1440x900: 0 console errors, 0 responses >=400, 0px horizontal overflow, nav-workflow-link anchor sets #workflow and section becomes visible, 0 demo-labelled elements."
     },
     {
       "criterion": "Restored landing has no browser regression - mobile (overflow, anchor nav)",
