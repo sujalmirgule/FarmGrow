@@ -7,13 +7,17 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { DemoBadge, Field, PageHeader, ToneBadge } from "@/components/common";
+import { Field, PageHeader, ToneBadge } from "@/components/common";
 import { apiDelete, apiGet, apiPatch, apiPost, apiStream, errorMessage } from "@/lib/api";
 import { inr } from "@/lib/format";
 import { useAction } from "@/hooks/useAction";
 import { useMe, useReference } from "@/hooks/useData";
 import { cn } from "@/lib/utils";
 import type { AssistantDraft, AssistantMessage, Me, Offer, Requirement, SellStoreIn, SellStoreOut } from "@/types/api";
+import VoiceControls from "@/components/VoiceControls";
+import type { VoiceControlsHandle } from "@/components/VoiceControls";
+import { PhotoPicker } from "@/components/Photos";
+import { RatingSummary } from "@/components/Reviews";
 
 /* ------------------------------------------------------------------ Sell vs Store */
 const SS_DEFAULT = { qty: "50", now: "1800", later: "2300", months: "3", rate: "45", transport: "4000", handling: "1500", wastage: "8" };
@@ -169,24 +173,37 @@ export function Assistant() {
   const hist = useQuery({ queryKey: ["assistant"], queryFn: () => apiGet<AssistantMessage[]>("/assistant/messages") });
   const [live, setLive] = useState<{ q: string; a: string; tools: string[] } | null>(null);
   const [text, setText] = useState("");
+  const [language,setLanguage]=useState<'en'|'mr'|'hi'>('en');
+  const [reply,setReply]=useState<{id:string;text:string}|null>(null);
+  const voiceControls=useRef<VoiceControlsHandle>(null);
+  const [voiceInputBusy,setVoiceInputBusy]=useState(false);
+  const replySequence=useRef(0);
+  const [chatError,setChatError]=useState('');
   const end = useRef<HTMLDivElement>(null);
   useEffect(() => { end.current?.scrollIntoView({ behavior: "smooth" }); }, [hist.data, live]);
 
   const send = async (override?: string) => {
     const q = (override ?? text).trim();
-    if (!q || live) return;
-    setText(""); setLive({ q, a: "", tools: [] });
+    if (!q || live || voiceInputBusy) return;
+    voiceControls.current?.prepareForResponse();
+    setText(""); setChatError(''); setLive({ q, a: "", tools: [] });
+    let answer='';let messageId='';let completed=false;
     try {
-      await apiStream("/assistant/chat", { message: q }, (e) => {
+      await apiStream("/assistant/chat", { message: q, language }, (e) => {
+        if (typeof e.delta === 'string') answer+=e.delta;
+        if(e.done===true){completed=true;if(typeof e.message_id==='string')messageId=e.message_id;}
         if (typeof e.delta === "string") setLive((l) => (l ? { ...l, a: l.a + (e.delta as string) } : l));
         if (typeof e.tool === "string") setLive((l) => (l ? { ...l, tools: [...l.tools, e.tool as string] } : l));
         if (typeof e.error === "string") toast.error(e.error);
       });
-    } catch (e) { toast.error(errorMessage(e)); }
+    } catch (e) { setChatError(errorMessage(e)); setText(q); }
     await qc.invalidateQueries({ queryKey: ["assistant"] });
     setLive(null);
+    if(answer&&completed)setReply({id:messageId||`reply-${++replySequence.current}`,text:answer});
   };
-  const clear = useAction(() => apiDelete("/assistant/messages"));
+  const clear = useAction(() => apiDelete("/assistant/messages"),undefined,()=>{voiceControls.current?.stop();setReply(null);});
+  const latestSaved=hist.data?.filter(m=>m.role==='assistant').at(-1);
+  const readableReply=reply?.text??latestSaved?.content??'';
   const suggestions = role === "trader" ? ["aiSuggestT1", "aiSuggestT2", "aiSuggestT3"] : role === "storage_manager" ? ["aiSuggestM1", "aiSuggestM2", "aiSuggestM3"] : ["aiSuggest1", "aiSuggest2", "aiSuggest3"];
   type Row = { id: string; role: string; content: string; meta?: AssistantMessage["meta"]; liveTools?: string[] };
   const msgs: Row[] = [...(hist.data ?? []), ...(live ? [{ id: "live-q", role: "user", content: live.q }, { id: "live-a", role: "assistant", content: live.a, liveTools: live.tools }] : [])];
@@ -196,13 +213,15 @@ export function Assistant() {
       <PageHeader title={t("x.aiTitle")} sub={t("x.aiSub")} testid="assistant-header"
         action={<Button variant="outline" onClick={() => clear.mutate(undefined)} disabled={!hist.data?.length || !!live} data-testid="assistant-clear-button"><Trash2 className="size-4" />{t("x.clear")}</Button>} />
       <div className="mb-3 rounded-lg bg-[#E0F2FE] px-3 py-2 text-xs text-[#0C4A6E]" data-testid="assistant-rules-note">{t("x.aiRule")}</div>
-      <div className="flex-1 space-y-3 overflow-y-auto rounded-xl border bg-card p-4" data-testid="assistant-messages">
+      <VoiceControls ref={voiceControls} language={language} onLanguage={setLanguage} onTranscript={setText} response={readableReply} autoPlayId={reply?.id??''} busy={!!live} onInputBusyChange={setVoiceInputBusy}/>
+      {chatError && <p role="alert" className="mb-3 rounded-lg bg-amber-50 p-3 text-sm text-amber-900" data-testid="assistant-error">{chatError} Your question is kept below; you can retry.</p>}
+      <div className="min-h-24 flex-1 space-y-3 overflow-y-auto rounded-xl border bg-card p-4" data-testid="assistant-messages">
         {msgs.length === 0 && (
           <div data-testid="assistant-empty">
             <p className="text-sm text-muted-foreground">{t("x.aiEmpty")}</p>
             <div className="mt-3 flex flex-wrap gap-2">
               {suggestions.map((k) => (
-                <button key={k} type="button" onClick={() => void send(t(`x.${k}`))} data-testid={`assistant-suggestion-${k}`}
+                <button key={k} type="button" disabled={voiceInputBusy} onClick={() => void send(t(`x.${k}`))} data-testid={`assistant-suggestion-${k}`}
                   className="rounded-full border bg-background px-3 py-1.5 text-sm transition-colors hover:border-primary hover:bg-[#F0F5EE]">{t(`x.${k}`)}</button>
               ))}
             </div>
@@ -212,7 +231,7 @@ export function Assistant() {
           const tools = m.liveTools ?? m.meta?.tools ?? [];
           const pendingLive = m.id === "live-a" && !m.content;
           return (
-            <div key={m.id} className={cn("flex gap-2", m.role === "user" && "flex-row-reverse")} data-testid={`assistant-msg-${m.role}`}>
+            <div key={m.id} className={cn("flex gap-2", m.role === "user" && "flex-row-reverse")} data-testid={`assistant-msg-${m.role}-${m.id}`}>
               <span className={cn("grid size-8 shrink-0 place-items-center rounded-full", m.role === "user" ? "bg-primary text-primary-foreground" : "bg-[#DCFCE7] text-[#14532D]")}>
                 {m.role === "user" ? <UserIcon className="size-4" /> : <Bot className="size-4" />}
               </span>
@@ -233,7 +252,7 @@ export function Assistant() {
       </div>
       <form className="mt-3 flex gap-2" onSubmit={(e) => { e.preventDefault(); void send(); }}>
         <Input value={text} onChange={(e) => setText(e.target.value)} placeholder={t("x.aiPlaceholder")} maxLength={2000} className="h-11" data-testid="assistant-input" />
-        <Button type="submit" className="h-11" disabled={!text.trim() || !!live} data-testid="assistant-send-button"><Send className="size-4" />{t("x.send")}</Button>
+        <Button type="submit" className="h-11" disabled={!text.trim() || !!live || voiceInputBusy} data-testid="assistant-send-button"><Send className="size-4" />{t("x.send")}</Button>
       </form>
     </div>
   );
@@ -258,6 +277,8 @@ export function Profile() {
     ...Object.fromEntries(fields.map((f) => { const val = me.details?.[f.k]; return [f.k, Array.isArray(val) ? val.join(", ") : String(val ?? "")]; })),
   }) as Record<string, string>;
   const [f, setF] = useState<Record<string, string>>(init);
+  const [photos,setPhotos]=useState<string[]>(Array.isArray(me.details.photos) ? me.details.photos : []);
+  const photoSave=useAction(()=>apiPost<Me>('/me/photos',{photos}),'Profile photos saved');
   const save = useAction((body: object) => apiPatch<Me>("/me", body), t("x.saved"));
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -268,7 +289,7 @@ export function Profile() {
   return (
     <div className="max-w-3xl">
       <PageHeader title={t("x.profTitle")} sub={t("x.profSub")} testid="profile-header" />
-      {me.is_demo && <div className="mb-4 flex items-center gap-2 rounded-lg bg-[#FFFBEB] px-3 py-2 text-sm text-[#78350F]" data-testid="profile-demo-note"><DemoBadge />{t("x.demoAccount")}</div>}
+      <div className="mb-4 rounded-xl border bg-card p-4"><RatingSummary subjectId={me.id}/><PhotoPicker photos={photos} onChange={setPhotos} id="profile"/><Button className="mt-2" size="sm" data-testid="profile-save-photos" disabled={photoSave.isPending} onClick={()=>photoSave.mutate(undefined)}>Save profile photos</Button></div>
       <div className="mb-4 grid gap-3 rounded-xl border bg-card p-4 text-sm sm:grid-cols-3">
         <div><div className="text-xs text-muted-foreground">{t("x.accountType")}</div><div className="font-semibold" data-testid="profile-role">{me.role ? t(`role.${me.role}`) : "—"}</div></div>
         <div><div className="text-xs text-muted-foreground">{t("x.email")}</div><div className="truncate font-semibold" data-testid="profile-email">{me.email ?? "—"}</div></div>

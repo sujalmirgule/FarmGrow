@@ -18,7 +18,17 @@ export interface Me {
   details: Record<string, string | number | string[] | null>;
 }
 
-export interface DemoLogin { token: string; role: Role; full_name: string | null }
+export interface Runtime { mode: string; persistent_accounts: boolean; groq_configured: boolean; today: string; poll_seconds: number; notice: string }
+export interface Connection { id: string; buyer_id: string; buyer_name: string; requester_id: string; requester_name: string; recipient_id: string; message: string; status: string; created_at: string }
+export interface Review { id: string; transaction_id: string; author_id: string; author_name: string; subject_id: string; rating: number; comment: string; created_at: string }
+export interface BusinessInput { name:string;category:'Restaurant'|'Institutional buyer'|'Retail buyer'|'Wholesaler';location:string;description:string;crop_ids:number[];photos:string[] }
+export interface Buyer extends BusinessInput { id: string; owner_id: string; verification:string; average_rating: number | null; review_count: number; connection: Connection | null; reviews: Review[] }
+export interface BookingChange {start_date:string;end_date:string;qty_kg:number;note:string}
+export interface ThreadMessage {id:string;sender_id:string;sender_name:string;content:string;created_at:string}
+export interface ChatInput {message:string;language:'en'|'mr'|'hi'}
+export interface Transcript {text:string;language:string}
+export interface PhotosInput {photos:string[]}
+export interface ReferenceInput {crop_id:number;source_name:string;source_url:string;source_citation:string;maturity_indicators_en:string;maturity_indicators_mr?:string|null;storage_temp_c_min?:number|null;storage_temp_c_max?:number|null;storage_rh_min?:number|null;storage_rh_max?:number|null;storage_life_days_min?:number|null;storage_life_days_max?:number|null}
 export interface AssistantDraft {
   kind: "requirement" | "offer";
   payload: Record<string, string | number | boolean | null>;
@@ -86,6 +96,7 @@ export interface Declaration {
 }
 
 export interface Listing {
+  photos?: string[];
   id: string;
   farmer_id: string;
   farmer_name: string | null;
@@ -108,6 +119,8 @@ export interface Listing {
 }
 
 export interface Requirement {
+  price_min_per_qtl?: number | null;
+  price_max_per_qtl?: number | null;
   id: string;
   trader_id: string;
   trader_name: string | null;
@@ -250,6 +263,8 @@ export interface Chamber {
 }
 
 export interface Facility {
+  photos?: string[];
+  supported_crop_ids?: number[];
   id: string;
   manager_id: string;
   manager_name: string | null;
@@ -270,6 +285,7 @@ export interface Facility {
 }
 
 export interface Booking {
+  suggested_change?: BookingChange | null;
   id: string;
   facility_id: string;
   facility_name: string | null;

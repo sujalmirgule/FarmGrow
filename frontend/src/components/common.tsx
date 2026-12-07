@@ -55,12 +55,6 @@ export function StatusBadge({ status, testid }: { status: string; testid?: strin
   );
 }
 
-export function DemoBadge({ show = true }: { show?: boolean }) {
-  const { t } = useTranslation();
-  if (!show) return null;
-  return <Badge data-testid="demo-badge" className={cn("rounded-full font-semibold", TONE.purple)}>{t("common.demo")}</Badge>;
-}
-
 export function ToneBadge({ tone, children, testid }: { tone: keyof typeof TONE; children: ReactNode; testid?: string }) {
   return <Badge data-testid={testid} className={cn("rounded-full font-semibold", TONE[tone])}>{children}</Badge>;
 }

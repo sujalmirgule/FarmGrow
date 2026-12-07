@@ -1,4 +1,6 @@
 import i18n from "@/i18n";
+import { queryClient } from './queryClient';
+import type { Runtime } from '@/types/api';
 
 const locale = () => (i18n.language === "mr" ? "mr-IN" : "en-IN");
 
@@ -24,5 +26,5 @@ export const fmtDateTime = (iso: string) =>
     new Date(iso),
   );
 
-export const todayIso = () => new Date().toISOString().slice(0, 10);
-export const addDaysIso = (days: number) => new Date(Date.now() + days * 86400000).toISOString().slice(0, 10);
+export const todayIso = () => queryClient.getQueryData<Runtime>(['runtime'])?.today ?? new Date().toISOString().slice(0,10);
+export const addDaysIso = (days: number) => new Date(new Date(`${todayIso()}T12:00:00Z`).getTime() + days * 86400000).toISOString().slice(0, 10);

@@ -3,7 +3,7 @@
 Security model:
 - Each role gets its own tool list; the model cannot even see tools for other roles.
 - Every data tool calls FarmGrow's own REST API in-process with the *caller's* Authorization header, so the
-  same role checks, ownership filters and demo/real isolation as the UI apply. No tool queries other users' data directly.
+  same role checks and ownership filters as the UI apply. No tool queries other users' data directly.
 - Tools are read-only. Draft tools only VALIDATE a proposed requirement/offer and return it for the user to confirm
   in the UI; the actual write happens only when the user presses Confirm (normal POST endpoint).
 - Calculations (sell vs store, supply coverage, review dates) are done here deterministically, never by the model.

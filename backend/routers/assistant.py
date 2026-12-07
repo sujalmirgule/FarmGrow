@@ -59,7 +59,7 @@ RULES = """Strict rules:
     (e.g. match_supply_for_requirement totals, get_booking_requests totals_by_status, calculate_sell_vs_store). For match quality
     use the score breakdown from match_supply_for_requirement / match_buyers_for_listing, not your own judgement.
 13. Reply in the language of the user's LATEST message: Marathi (Devanagari) only if that message is written in Marathi; otherwise English. Use crop/district names, not ids. Be concise; use short bullet lists.
-    Quantities: kg in data; 1 quintal (qtl) = 100 kg; 1 tonne = 10 qtl. Prices are ₹ per quintal. Mark records flagged is_demo as DEMO data."""
+    Quantities: kg in data; 1 quintal (qtl) = 100 kg; 1 tonne = 10 qtl. Prices are ₹ per quintal. Use only authorized actual application records."""
 
 
 async def _system_prompt(s: AsyncSession, m: User) -> str:
@@ -69,7 +69,7 @@ async def _system_prompt(s: AsyncSession, m: User) -> str:
     dist_list = "; ".join(f"{d.id}={d.name_en}" for d in dists)
     return (f"You are the FarmGrow Assistant inside FarmGrow, a harvest-to-market coordination platform in Maharashtra, India.\n"
             f"Today is {today_iso()}. Current user: {m.full_name or 'user'}, role={m.role}, home district_id={m.district_id}, "
-            f"{'DEMO account' if m.is_demo else 'real account'}.\nYour focus for this role: {ROLE_FOCUS.get(m.role or '', '')}\n"
+            f"Authenticated account.\nYour focus for this role: {ROLE_FOCUS.get(m.role or '', '')}\n"
             f"Crop ids: {crop_list}\nDistrict ids: {dist_list}\n\n{RULES}")
 
 

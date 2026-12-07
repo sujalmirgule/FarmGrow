@@ -4,7 +4,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from lib.authz import current_member, require_role, require_verified_trader
 from lib.db import get_session
-from routers.demo import guard_demo
 from lib.helpers import crop_name, names_for, not_found, now_utc
 from lib.notify import audit, flush_email_queue, notify
 from models.orm import BuyerRequirement, CollectivePool, Deal, HarvestListing, PoolContribution, User
@@ -65,7 +64,7 @@ async def my_pools(m: User = Depends(require_role("farmer", "trader")), s: Async
         q = q.where(BuyerRequirement.trader_id == m.id)
     else:
         ids = (await s.execute(select(PoolContribution.pool_id).where(PoolContribution.farmer_id == m.id))).scalars().all()
-        q = q.where(BuyerRequirement.is_demo.is_(bool(m.is_demo)),
+        q = q.where(BuyerRequirement.is_demo.is_(False),
                     (CollectivePool.id.in_(ids)) | ((CollectivePool.status == "forming") & (BuyerRequirement.status == "open")))
     pools = (await s.execute(q.order_by(CollectivePool.created_at.desc()))).scalars().all()
     return [await pool_out(s, p, m) for p in pools]
@@ -82,7 +81,8 @@ async def express_interest(pool_id: str, body: InterestIn, m: User = Depends(req
     """Expression of interest only — it never counts toward the order and never auto-commits."""
     pool = await _pool(s, pool_id)
     req = await s.get(BuyerRequirement, pool.requirement_id)
-    guard_demo(m, req.is_demo)
+    if req.is_demo:
+        raise HTTPException(404, "Requirement not found")
     if pool.status not in ("forming", "target_reached") or req.status != "open":
         raise HTTPException(409, "This collective order is not accepting interest")
     if pool.min_contribution_kg and body.qty_kg < pool.min_contribution_kg:

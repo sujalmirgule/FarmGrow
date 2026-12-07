@@ -1,0 +1,69 @@
+{
+  "iteration": 6,
+  "mode": "retest",
+  "summary": "Retest after corrected ORIGINAL_CLERK_PUBLISHABLE_KEY/ORIGINAL_CLERK_SECRET_KEY (saved 03:59 UTC). GET /api/clerk/config now returns enabled:true with a real pk_ publishable key, confirming the original 'FarmGrow Local' development Clerk instance is live (no new instance provisioned). Updated 2 backend test files and 2 browser checks that previously hard-asserted the known-invalid/disabled state, added 2 new browser checks authoring the REAL end-to-end auth flow (no mocks): QA email/password sign-in with the reserved +clerk_test OTP 424242, re-onboarding after a server restart wiped the in-memory profile, dashboard, page refresh (no Clerk unmount/loop, zero console errors), real Clerk Sign-out, redirect to the real sign-in widget with no stale cached profile name, re-login success, and a real farmer session hitting /api/admin/overview -> 403 plus no-bearer -> 401/403. Registration role-picker + mobile resilience re-verified with the stale 'auth-unavailable' assertion removed (app now genuinely renders the Clerk sign-up widget). Public landing unaffected. No demo bypass present anywhere. New-account CAPTCHA was not touched/bypassed (not exercised this iteration; QA account already existed per memory/test_credentials.md). 20/20 backend assertions across the 5 auth-relevant files passed (legacy out-of-scope alembic/DATABASE_URL/demo-login test files left as pre-existing noted debt, unchanged from prior iterations). 5/5 browser checks passed, 2 of them (real sign-in flow, admin-403) rerun twice for stability.",
+  "passed": 7,
+  "failed": 0,
+  "flaky": 0,
+  "blocked": 0,
+  "test_error": 0,
+  "checks": [
+    {
+      "criterion": "Customer screenshot sign-in unavailable is resolved with original Clerk credentials",
+      "name": "sign-in-honest-error-not-blank",
+      "lane": "browser",
+      "status": "passed",
+      "evidence": "Updated check (was asserting the old disabled fallback). /sign-in shows real 'Continue to FarmGrow Local' Clerk widget + 'Secured by Clerk', /sign-up shows real sign-up widget, /app redirect-when-unauthenticated also shows the real widget not the honest-unavailable message. GET /api/clerk/config -> 200 {enabled:true, publishable_key: pk_... (not printed)}. No auth-unavailable element present anywhere."
+    },
+    {
+      "criterion": "Customer screenshot sign-in unavailable is resolved with original Clerk credentials (backend honesty + negative cases retained)",
+      "name": "test_tscheck_clerk_fail_closed_honest_state.py",
+      "lane": "backend",
+      "status": "passed",
+      "evidence": "Rewrote to match corrected config: test_clerk_config_honestly_reports_enabled asserts enabled=true and a real pk_ key is exposed. Retained negative cases unchanged: GET /admin/overview with forged bearer -> 401/403/503; POST /me/onboarding without identity -> 401. 3/3 passed."
+    },
+    {
+      "criterion": "Backend auth boundaries preserved (key source corrected to process env, not .env file)",
+      "name": "test_tscheck_auth_backend_boundaries_preserved.py",
+      "lane": "backend",
+      "status": "passed",
+      "evidence": "Updated to read os.environ ORIGINAL_CLERK_PUBLISHABLE_KEY/ORIGINAL_CLERK_SECRET_KEY (actual source per clerk_auth.py) instead of a nonexistent backend/.env entry. 2/2 passed: GET / -> 200 status=ok; key prefixes pk_/sk_ confirmed present (values never printed)."
+    },
+    {
+      "criterion": "REAL original Clerk sign-in, profile redirect and refresh",
+      "name": "real-clerk-signin-dashboard-refresh-logout",
+      "lane": "browser",
+      "status": "passed",
+      "evidence": "New real (unmocked) check against public preview URL using the documented QA account from memory/test_credentials.md. Real email+password entry, new-device email OTP auto-filled with reserved 424242 test code, re-completed farmer onboarding via UI (profile had been reset by a server restart since the 04:04 UTC record), reached dashboard-header, page reload preserved the authenticated dashboard with zero captured console/page errors. Reran twice, both passed."
+    },
+    {
+      "criterion": "REAL logout and private-route/role boundaries",
+      "name": "real-clerk-signin-dashboard-refresh-logout",
+      "lane": "browser",
+      "status": "passed",
+      "evidence": "Same check continues: clicked real Clerk UserButton -> 'Sign out', redirected to /sign-in showing the real widget again, confirmed zero getByTestId('sidebar-user-name') matches (no stale cached profile), signed back in successfully to the dashboard. clerk/config stayed enabled:true (public cache) across the identity change per cross-check in sign-in-honest-error-not-blank."
+    },
+    {
+      "criterion": "REAL logout and private-route/role boundaries (role-reject API, live real session)",
+      "name": "real-farmer-cannot-access-admin-route",
+      "lane": "browser",
+      "status": "passed",
+      "evidence": "New real check: same-origin fetch('/api/admin/overview') from the browser under the real signed-in farmer session -> 403; fetch with no credentials -> 401/403. No /demo/login bypass used anywhere (confirmed separately by backend test_tscheck_demo_route_and_token_blocked.py: /demo/login -> 404, forged 'Authorization: Demo ...' headers rejected generically, 20/20 incl. this file passed). Reran once, stable."
+    },
+    {
+      "criterion": "Public registration/mobile and regression scope honesty",
+      "name": "registration-role-select-and-mobile-resilience",
+      "lane": "browser",
+      "status": "passed",
+      "evidence": "Updated check (removed the stale auth-unavailable assertion now that Clerk is enabled). Role picker toggles aria-pressed on click (farmer/trader), real 'Create your account' widget renders beneath the picker, zero horizontal overflow at 1280x800 and 390x844, unknown route falls back to landing without crashing, zero captured page errors."
+    }
+  ],
+  "bugs": [],
+  "action_items": [
+    "Not exercised this iteration by design (per spec_deviations/customer_case): a second new-signup attempt reaching Clerk's human-verification CAPTCHA is intentionally left uncompleted and must not be automated/bypassed; no new account was created or needed since the existing QA account's real signup/verification/onboarding from the prior iteration remains valid.",
+    "Broader trader/manager/admin real-browser-login journeys are not newly verified by this focused auth-fix iteration (only the farmer QA account's full real sign-in/refresh/logout/role-boundary loop was exercised, per the briefing's acceptance scope); role isolation for admin itself remains covered only by the mocked-identity backend suite (test_tscheck_identity_mapping_admin_allowlist.py), not a real browser login, since no real admin Clerk credentials are provided and the owner account must not be touched.",
+    "Pre-existing, out-of-scope legacy backend test files unrelated to this iteration's auth criteria (test_tscheck_farmer_offer_on_requirement.py, test_tscheck_cold_storage_booking_workflow.py, test_tscheck_role_isolation_manager_bookings.py, test_tscheck_offer_negotiation_and_visibility.py, test_tscheck_alembic_migration_chain_nondestructive.py, test_tscheck_backend_db_alembic_healthy.py, test_tscheck_cors_restricted_to_allowed_origins.py, test_ai_tools.py) still call the removed /demo/login route or expect a Postgres/alembic/DATABASE_URL stack this memory-mode build does not use; left untouched again this iteration (not in the acceptance_matrix scope and not authored/owned by this auth-focused pass) -- recommend main agent clean these up as dead code.",
+    "In-memory app/business records remain restart-limited as previously authorized (confirmed firsthand: the QA farmer's onboarded profile was wiped by a restart between iterations and had to be redone via UI this run) -- not claimed as fixed, per spec_deviations."
+  ],
+  "retest_needed": false
+}

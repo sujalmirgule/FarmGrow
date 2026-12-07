@@ -1,0 +1,97 @@
+{
+  "iteration": 5,
+  "mode": "retest",
+  "summary": "Retest of the stabilized memory-mode FarmGrow app (no demo bypass). Reran all 7 existing backend suites + 3 named browser checks from iteration4 unchanged, added one new backend test file for the identity-mapping/admin-allowlist criterion (mocked Clerk BAPI + require_user, calling the real lib.workspace_store.context() logic), and extended test_tscheck_groq_calculator_reference_voice.py with a new per-role (farmer/trader/storage_manager) live-Groq test including one Marathi call and sequential 429 backoff. 26/26 backend assertions across the 8-criterion scope passed; 3/3 browser checks passed (1 flaky on first run due to a stale Vite HMR transform cache referencing an already-deleted DemoAccess.tsx - confirmed via frontend.err.log + filesystem that no app code currently imports it; passed cleanly after a frontend service restart). No application bugs found. Real Clerk signup/login/admin-identity/browser-voice E2E remain explicitly BLOCKED (original keys still invalid by the user's own choice) and are reported as blocked, not passed.",
+  "passed": 9,
+  "failed": 0,
+  "flaky": 1,
+  "blocked": 0,
+  "test_error": 0,
+  "checks": [
+    {
+      "criterion": "Stabilized public-app regression - landing (public preview ingress, no demo)",
+      "name": "public-landing-desktop-renders-no-demo",
+      "lane": "browser",
+      "status": "passed",
+      "evidence": "Re-run by name, unchanged, against public preview URL https://voice-farmgrow--3qlwp2af.preview.emergentagent.com. hero-title/nav-login-button/nav-register-button visible, zero 'demo' text, GET /api/ -> 200 data_mode=memory."
+    },
+    {
+      "criterion": "Stabilized public-app regression - honest sign-in state / protected redirect (not blank)",
+      "name": "sign-in-honest-error-not-blank",
+      "lane": "browser",
+      "status": "passed",
+      "evidence": "Re-run by name, unchanged. /sign-in and the /app protected-route redirect both render the honest auth-unavailable message, never a blank page."
+    },
+    {
+      "criterion": "Stabilized public-app regression - registration role-picker + mobile resilience",
+      "name": "registration-role-select-and-mobile-resilience",
+      "lane": "browser",
+      "status": "flaky",
+      "evidence": "First run of this iteration failed on getByTestId('hero-title')/('registration-role-picker') with console 429s. frontend.err.log showed stale repeated Vite pre-transform errors for '@/components/DemoAccess' from Landing.tsx - confirmed DemoAccess.tsx does not exist on disk and current Landing.tsx has no such import (grep clean), i.e. a stale dev-server HMR cache, not a real app regression. `sudo supervisorctl restart frontend` cleared it; passed cleanly on immediate re-run (role picker aria-pressed toggling, zero horizontal overflow at 1280x800 and 390x844, unknown route falls back without crashing)."
+    },
+    {
+      "criterion": "Old demo-era browser checks cleanup",
+      "name": "n/a - deletion verified, not an artifact",
+      "lane": "browser",
+      "status": "passed",
+      "evidence": "ls /app/.emergent/scripts/checks/ confirms only the 3 current .mjs+.meta.json pairs remain (public-landing-desktop-renders-no-demo, sign-in-honest-error-not-blank, registration-role-select-and-mobile-resilience); no stray .mjs.backup files and no old room/demo-entry/collective/harvest/storage demo checks present."
+    },
+    {
+      "criterion": "Original identity mapping and admin allowlist, isolated verification only",
+      "name": "test_tscheck_identity_mapping_admin_allowlist.py",
+      "lane": "backend",
+      "status": "passed",
+      "evidence": "MOCKED require_user + MOCKED Clerk Backend API network call, exercising the REAL lib.workspace_store.context() function in-process. 6 tests passed: configured ADMIN_EMAIL verified-primary email -> role=admin, onboarded=True; a different verified non-admin email -> role=None, onboarded=False (cannot become admin); unverified primary email -> 403 and user never materialized in STATE; Clerk Backend API returning non-200 -> 503 fail-closed, user never created; POST /me/onboarding with role:'admin' in body -> 422 (onboarding schema's role Literal excludes 'admin'); PATCH /admin/users/{id}/role with role:'admin' by an admin actor -> 403 ('Administrator access is granted only by the configured verified-email allowlist'). Owner's real Clerk account was never touched - ADMIN_EMAIL value itself from backend/.env, no secret keys read/printed."
+    },
+    {
+      "criterion": "Groq role coverage using actual isolated business state",
+      "name": "test_tscheck_groq_calculator_reference_voice.py",
+      "lane": "backend",
+      "status": "passed",
+      "evidence": "5/5 tests passed (including the new test_assistant_chat_live_groq_per_role_with_marathi_and_backoff). Calculator output byte-matches lib.calc.sell_vs_store() with per-user isolation; crop reference draft hidden until admin-verify then shown with real source attribution; scoped() deterministically strips email/phone/photos and excludes unrelated offers/crop-reference data (unknown-data disclosure, no fabrication). New test: farmer (fixture listing qty=1234, scoped() asserted exactly 1 listing before the call), trader, and storage_manager each sequentially call live /assistant/chat (farmer+trader in English, storage_manager in Marathi) with a linear-backoff helper retried only on 429 (never on 503); each non-429 reply is confirmed persisted to that user's own /assistant/messages. GROQ_API_KEY value never read/printed. All 3 roles returned 200 with a persisted reply on this run (no 429s encountered)."
+    },
+    {
+      "criterion": "Preserved isolated marketplace regression - harvest/offers",
+      "name": "test_tscheck_harvest_photos_offer_dispatch_review.py",
+      "lane": "backend",
+      "status": "passed",
+      "evidence": "Re-run unchanged (MOCKED IDENTITY, isolated ASGI+STATE). 1/1 test passed: full photo->offer->counter->accept->dispatch->complete->review lifecycle with correct 403/404/409 rejections at each cross-role boundary."
+    },
+    {
+      "criterion": "Preserved isolated marketplace regression - collective supply pools",
+      "name": "test_tscheck_collective_supply_pool_consistency.py",
+      "lane": "backend",
+      "status": "passed",
+      "evidence": "Re-run unchanged. 2/2 tests passed: commit/overcommit/target-reached/multi-deal-confirm and close/withdraw/re-close lifecycle, all with correct conflict (409) rejections."
+    },
+    {
+      "criterion": "Preserved isolated marketplace regression - storage booking",
+      "name": "test_tscheck_storage_booking_intake_release_capacity.py",
+      "lane": "backend",
+      "status": "passed",
+      "evidence": "Re-run unchanged. 1/1 test passed: facility approval, booking proposal/accept/approve, over-intake rejection (409), intake/inspection/partial+full release/complete, unrelated-manager isolation (404)."
+    },
+    {
+      "criterion": "Preserved isolated marketplace regression - directory/connections/reviews",
+      "name": "test_tscheck_business_directory_connections_reviews.py",
+      "lane": "backend",
+      "status": "passed",
+      "evidence": "Re-run unchanged. 1/1 test passed: owner-entered verification label, connection request/accept only-by-recipient, thread isolation, one-review-only with duplicate/self/non-participant rejection, aggregate rating display."
+    },
+    {
+      "criterion": "Preserved isolated marketplace regression - original blocker (live API, no DB bypass, no demo)",
+      "name": "test_tscheck_memory_mode_public_api_and_no_bypass.py + test_tscheck_clerk_fail_closed_honest_state.py",
+      "lane": "backend",
+      "status": "passed",
+      "evidence": "Re-run unchanged, 8 tests total passed: GET /api/ 200 data_mode=memory; GET /api/me 401; /api/demo/login 404; forged Demo-header rejected; /api/clerk/config honestly reports enabled:false with the known-invalid original keys; forged bearer on /api/admin/overview -> 401/403/503."
+    }
+  ],
+  "bugs": [],
+  "action_items": [
+    "Real authenticated Clerk signup/login/logout/admin-identity/all-role browser E2E remains BLOCKED: ORIGINAL_CLERK_PUBLISHABLE_KEY/SECRET_KEY are still invalid and the user has declined to correct them. This is explicitly counted as blocked/unverified, not passed, per the briefing's spec_deviations instruction.",
+    "Real browser microphone capture and TTS playback for the voice assistant remain unverified/BLOCKED - only the server-side Groq chat/transcription pipeline is proven live, per role, with the real WAV fixture.",
+    "Noted (not a bug): pre-existing, out-of-scope legacy backend test files unrelated to this iteration's 8 criteria (test_tscheck_farmer_offer_on_requirement.py, test_tscheck_cold_storage_booking_workflow.py, test_tscheck_role_isolation_manager_bookings.py, test_tscheck_offer_negotiation_and_visibility.py, test_tscheck_alembic_migration_chain_nondestructive.py, test_tscheck_backend_db_alembic_healthy.py, test_tscheck_auth_backend_boundaries_preserved.py, test_tscheck_cors_restricted_to_allowed_origins.py, test_ai_tools.py) still call a removed /demo/login route, expect a DATABASE_URL/Postgres+alembic stack that this build does not use, or assert Clerk keys are valid-format - these predate the memory-mode/demo-removal architecture and were correctly excluded from both iteration4's and this iteration's scope; they were not re-authored or deleted per the 'write only checks/tests/reports' constraint, but should be cleaned up by the main agent as obsolete.",
+    "One browser check (registration-role-select-and-mobile-resilience) failed on first run this iteration due to a stale Vite dev-server HMR transform cache still referencing an already-deleted '@/components/DemoAccess' import (confirmed not present in current Landing.tsx or on disk); resolved with a frontend service restart (no app code changed) and passed cleanly on re-run - recorded as flaky, not an application bug."
+  ],
+  "retest_needed": true
+}

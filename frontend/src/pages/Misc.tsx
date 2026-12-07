@@ -5,7 +5,9 @@ import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { DemoBadge, EmptyState, Field, NativeSelect, PageHeader, StatusBadge } from "@/components/common";
+import { CropSelect, EmptyState, Field, NativeSelect, PageHeader, StatusBadge } from "@/components/common";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Textarea } from "@/components/ui/textarea";
 import { apiGet, apiPatch, apiPost } from "@/lib/api";
 import { fmtDate, fmtDateTime } from "@/lib/format";
 import { useAction } from "@/hooks/useAction";
@@ -66,7 +68,7 @@ export function Verifications() {
           {facs.data?.length === 0 && <EmptyState />}
           {facs.data?.map((f) => (
             <div key={f.id} className="flex flex-col gap-2 rounded-xl border bg-card p-4 lg:flex-row lg:items-center" data-testid={`admin-facility-${f.id}`}>
-              <div className="flex-1"><div className="flex items-center gap-2 font-semibold">{f.name}<StatusBadge status={f.status} /><DemoBadge show={f.is_demo} /></div>
+              <div className="flex-1"><div className="flex items-center gap-2 font-semibold">{f.name}<StatusBadge status={f.status} /></div>
                 <div className="text-sm text-muted-foreground">{f.manager_name} · {ref.district(f.district_id)} · {f.address} · {f.chambers.length} {t("storage.chambers")}</div></div>
               <Input className="lg:w-56" placeholder={t("admin.note")} value={notes[f.id] ?? ""} onChange={(e) => setNotes({ ...notes, [f.id]: e.target.value })} data-testid={`admin-facility-note-${f.id}`} />
               {f.status !== "approved" && <Button onClick={() => act.mutate({ path: `/admin/facilities/${f.id}/approve`, id: f.id })} data-testid={`admin-facility-approve-${f.id}`}>{t("admin.approve")}</Button>}
@@ -97,13 +99,13 @@ export function Users() {
                 <TableCell className="font-medium">{u.full_name ?? "—"}</TableCell>
                 <TableCell className="text-sm">{u.email ?? "—"}</TableCell>
                 <TableCell>
-                  <NativeSelect className="h-9 w-44" value={u.role ?? ""} onChange={(e) => role.mutate({ id: u.id, role: e.target.value })} data-testid={`admin-user-role-${u.id}`}>
+                  <NativeSelect className="h-9 w-44" disabled={u.role==='admin'||role.isPending} value={u.role ?? ""} onChange={(e) => role.mutate({ id: u.id, role: e.target.value })} data-testid={`admin-user-role-${u.id}`}>
                     {!u.role && <option value="">—</option>}
-                    {["farmer", "trader", "storage_manager", "admin"].map((r) => <option key={r} value={r}>{t(`role.${r}`)}</option>)}
+                    {(u.role==='admin'?["admin"]:["farmer", "trader", "storage_manager"]).map((r) => <option key={r} value={r}>{t(`role.${r}`)}</option>)}
                   </NativeSelect>
                 </TableCell>
                 <TableCell><StatusBadge status={u.status} /></TableCell>
-                <TableCell><Button size="sm" variant="ghost" onClick={() => status.mutate({ id: u.id, status: u.status === "active" ? "suspended" : "active" })} data-testid={`admin-user-status-${u.id}`}>{u.status === "active" ? t("admin.suspendUser") : t("admin.activate")}</Button></TableCell>
+                <TableCell><Button size="sm" variant="ghost" disabled={u.role==='admin'||status.isPending} onClick={() => status.mutate({ id: u.id, status: u.status === "active" ? "suspended" : "active" })} data-testid={`admin-user-status-${u.id}`}>{u.status === "active" ? t("admin.suspendUser") : t("admin.activate")}</Button></TableCell>
               </TableRow>
             ))}
           </TableBody>
@@ -118,9 +120,13 @@ export function ReferenceAdmin() {
   const ref = useReference();
   const q = useQuery({ queryKey: ["admin-refs"], queryFn: () => apiGet<CropReference[]>("/admin/crop-reference") });
   const verify = useAction((id: string) => apiPost(`/admin/crop-reference/${id}/verify`), t("admin.verifyRef"));
+  const [open,setOpen]=useState(false);const [f,setF]=useState({crop_id:'',source_name:'',source_url:'',source_citation:'',maturity_indicators_en:'',maturity_indicators_mr:'',storage_temp_c_min:'',storage_temp_c_max:'',storage_rh_min:'',storage_rh_max:'',storage_life_days_min:'',storage_life_days_max:''});
+  const numeric=['storage_temp_c_min','storage_temp_c_max','storage_rh_min','storage_rh_max','storage_life_days_min','storage_life_days_max'] as const;
+  const save=useAction(()=>apiPost('/admin/crop-reference',{...f,crop_id:Number(f.crop_id),...Object.fromEntries(numeric.map(k=>[k,f[k]?Number(f[k]):null])),maturity_indicators_mr:f.maturity_indicators_mr||null}),'Reference saved as draft',()=>setOpen(false));
   return (
     <div>
-      <PageHeader title={t("admin.refTitle")} sub={t("admin.refSub")} />
+      <PageHeader title={t("admin.refTitle")} sub={t("admin.refSub")} action={<Button data-testid="reference-add" onClick={()=>setOpen(true)}>Add cited reference</Button>} />
+      {q.data?.length===0&&<EmptyState text="No crop reference has been provided. Add a cited source and verify it before guidance is shown to users."/>}
       <div className="grid gap-3 md:grid-cols-2">
         {q.data?.map((r) => (
           <div key={r.id} className="rounded-xl border bg-card p-4" data-testid={`ref-${r.id}`}>
@@ -134,6 +140,7 @@ export function ReferenceAdmin() {
           </div>
         ))}
       </div>
+      <Dialog open={open} onOpenChange={setOpen}><DialogContent className="max-h-[90vh] overflow-y-auto"><DialogHeader><DialogTitle>Add a crop reference</DialogTitle></DialogHeader><p className="text-xs text-muted-foreground" data-testid="reference-source-warning">Use a credible published source. Saving creates a draft; review the actual citation before marking it verified.</p><form className="space-y-3" onSubmit={e=>{e.preventDefault();save.mutate(undefined);}}><Field label="Crop"><CropSelect value={f.crop_id} onChange={v=>setF({...f,crop_id:v})} testid="reference-crop"/></Field>{(['source_name','source_url','source_citation','maturity_indicators_en','maturity_indicators_mr'] as const).map(k=><Field key={k} label={k.replaceAll('_',' ')}><Textarea required={k!=='maturity_indicators_mr'} minLength={k==='source_citation'||k==='maturity_indicators_en'?10:3} maxLength={k==='source_url'?500:2000} value={f[k]} onChange={e=>setF({...f,[k]:e.target.value})} data-testid={`reference-${k.replaceAll('_','-')}`}/></Field>)}<div className="grid grid-cols-2 gap-3">{numeric.map(k=><Field key={k} label={k.replaceAll('_',' ')}><Input type="number" step={k.includes('temp')?'0.1':'1'} min={k.includes('temp')?undefined:0} max={k.includes('rh')?100:undefined} value={f[k]} onChange={e=>setF({...f,[k]:e.target.value})} data-testid={`reference-${k.replaceAll('_','-')}`}/></Field>)}</div><Button type="submit" disabled={save.isPending||!f.crop_id} data-testid="reference-save">Save draft</Button></form></DialogContent></Dialog>
     </div>
   );
 }

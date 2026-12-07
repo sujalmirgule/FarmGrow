@@ -9,13 +9,11 @@ import {
 } from "lucide-react";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
-import { apiGet } from "@/lib/api";
+import { apiGet, errorMessage } from "@/lib/api";
 import { useMe } from "@/hooks/useData";
-import { demoSession, exitDemo, startDemo } from "@/lib/demo";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { toast } from "sonner";
 import { cn } from "@/lib/utils";
-import type { NotificationList, Role } from "@/types/api";
+import type { NotificationList, Role, Runtime } from "@/types/api";
+import { useClerkAvailable } from "@/components/auth/ClerkAuthProvider";
 
 type NavItem = { to: string; key: string; icon: typeof Bell };
 const NAV: Record<Role, NavItem[]> = {
@@ -25,25 +23,29 @@ const NAV: Record<Role, NavItem[]> = {
     { to: "/app/offers", key: "offers", icon: Handshake }, { to: "/app/storage", key: "storage", icon: Snowflake },
     { to: "/app/sell-vs-store", key: "sellStore", icon: Calculator }, { to: "/app/assistant", key: "assistant", icon: Bot },
     { to: "/app/deals", key: "deals", icon: ScrollText },
+    { to: "/app/buyers", key: "connections", icon: Users },
     { to: "/app/notifications", key: "notifications", icon: Bell }, { to: "/app/profile", key: "profile", icon: UserCog },
   ],
   trader: [
     { to: "/app", key: "dashboard", icon: LayoutDashboard }, { to: "/app/requirements", key: "myRequirements", icon: ClipboardList },
     { to: "/app/supply", key: "findHarvest", icon: PackageSearch }, { to: "/app/pools", key: "pools", icon: UsersRound },
     { to: "/app/offers", key: "offers", icon: Handshake }, { to: "/app/deals", key: "orders", icon: Truck },
-    { to: "/app/notifications", key: "messages", icon: MessagesSquare }, { to: "/app/storage", key: "storage", icon: Snowflake },
+    { to: "/app/notifications", key: "notifications", icon: Bell }, { to: "/app/storage", key: "storage", icon: Snowflake },
     { to: "/app/assistant", key: "assistant", icon: Bot },
+    { to: "/app/buyers", key: "connections", icon: MessagesSquare },
     { to: "/app/profile", key: "businessProfile", icon: UserCog },
   ],
   storage_manager: [
     { to: "/app", key: "dashboard", icon: LayoutDashboard }, { to: "/app/storage/facilities", key: "myFacility", icon: Warehouse },
     { to: "/app/storage/bookings", key: "bookings", icon: ClipboardList }, { to: "/app/storage/inventory", key: "activeStorage", icon: Boxes },
     { to: "/app/notifications", key: "notifications", icon: Bell },
+    { to: "/app/buyers", key: "connections", icon: Users },
     { to: "/app/assistant", key: "assistant", icon: Bot }, { to: "/app/profile", key: "profile", icon: UserCog },
   ],
   admin: [
     { to: "/app", key: "dashboard", icon: LayoutDashboard }, { to: "/app/admin/verifications", key: "verifications", icon: ShieldCheck },
     { to: "/app/admin/users", key: "users", icon: Users }, { to: "/app/admin/reference", key: "reference", icon: BookOpenCheck },
+    { to: "/app/buyers", key: "connections", icon: Users },
     { to: "/app/profile", key: "profile", icon: UserCog },
   ],
 };
@@ -68,13 +70,13 @@ function SideNav({ role, onNavigate }: { role: Role; onNavigate?: () => void }) 
   return (
     <nav className="flex flex-col gap-1" aria-label="Main">
       {NAV[role].map((n) => (
-        <NavLink key={n.to} to={n.to} end={n.to === "/app"} onClick={onNavigate} data-testid={`nav-${n.key}`}
+        <NavLink key={n.to} to={n.to} end={n.to === "/app"} onClick={onNavigate} data-testid={`${onNavigate ? 'mobile-' : ''}nav-${n.key.replaceAll(' ', '-').toLowerCase()}`}
           className={({ isActive }) => cn(
             "flex min-h-11 items-center gap-3 rounded-lg px-3 text-sm font-medium transition-colors",
             isActive ? "bg-sidebar-accent text-sidebar-primary" : "text-sidebar-foreground/80 hover:bg-sidebar-accent/60 hover:text-sidebar-foreground",
           )}>
           <n.icon className="size-4.5 shrink-0" aria-hidden />
-          {t(`nav.${n.key}`)}
+          {t(`nav.${n.key}`, { defaultValue: n.key })}
         </NavLink>
       ))}
     </nav>
@@ -90,48 +92,18 @@ function Brand() {
   );
 }
 
-const DEMO_ROLES: Role[] = ["farmer", "trader", "storage_manager", "admin"];
-
-function DemoControls() {
-  const { t } = useTranslation();
-  const nav = useNavigate();
-  const current = demoSession()?.role;
-  const switchTo = async (r: Role) => {
-    // Full reload: guarantees no component or cache keeps the previous role's data.
-    try { await startDemo(r); window.location.assign("/app"); } catch { toast.error(t("errors.generic")); }
-  };
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger render={<Button variant="outline" size="sm" className="gap-1.5" data-testid="demo-switch-role-button" />}>
-        <Repeat className="size-4" /><span className="hidden sm:inline">{t("demo.switchRole")}</span>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-60">
-        <DropdownMenuGroup>
-          <DropdownMenuLabel>{t("demo.switchRole")}</DropdownMenuLabel>
-          {DEMO_ROLES.map((r) => (
-            <DropdownMenuItem key={r} disabled={r === current} onClick={() => void switchTo(r)} data-testid={`demo-switch-${r}`}>{t(`role.${r}`)}</DropdownMenuItem>
-          ))}
-        </DropdownMenuGroup>
-        <DropdownMenuSeparator />
-        <DropdownMenuItem onClick={() => { exitDemo(); nav("/", { replace: true }); }} data-testid="demo-exit-button">
-          <LogOut className="size-4" />{t("demo.exit")}
-        </DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
-  );
-}
-
 function Shell() {
   const { t } = useTranslation();
   const me = useMe();
+  const runtime=useQuery({queryKey:['runtime'],queryFn:()=>apiGet<Runtime>('/runtime'),staleTime:60000});
   const [open, setOpen] = useState(false);
   const notifs = useQuery({
     queryKey: ["notifications"], queryFn: () => apiGet<NotificationList>("/notifications"),
-    refetchInterval: 60_000, enabled: !!me.data?.onboarded,
+    refetchInterval: 3000, enabled: !!me.data?.onboarded,
   });
 
   if (me.isLoading) return <div className="p-8 text-sm text-muted-foreground">{t("common.loading")}</div>;
-  if (me.isError || !me.data) return <div className="p-8 text-sm text-muted-foreground" data-testid="me-error">{t("common.unavailable")}</div>;
+  if (me.isError || !me.data) return <div className="space-y-3 p-8 text-sm text-muted-foreground" data-testid="me-error"><p>{errorMessage(me.error)}</p><Button variant="outline" onClick={()=>void me.refetch()} data-testid="profile-load-retry">Retry</Button> <Link to="/sign-in" data-testid="session-restart-link" className="text-primary underline">Return to sign in</Link></div>;
   if (!me.data.onboarded || !me.data.role) return <Navigate to="/onboarding" replace />;
   const role = me.data.role;
 
@@ -151,9 +123,6 @@ function Shell() {
             <Menu />
           </Button>
           <div className="lg:hidden"><Brand /></div>
-          {me.data.is_demo && (
-            <span data-testid="demo-mode-indicator" className="rounded-full bg-[#F59E0B] px-2.5 py-1 text-[11px] font-bold tracking-wider text-[#1C1917]">{t("demo.mode")}</span>
-          )}
           <div className="ml-auto flex items-center gap-2">
             <LanguageToggle className="hidden sm:inline-flex" />
             <Link to="/app/notifications" data-testid="notification-bell" aria-label={t("nav.notifications")}
@@ -165,9 +134,10 @@ function Shell() {
                 </span>
               )}
             </Link>
-            {me.data.is_demo ? <DemoControls /> : <div data-testid="user-menu"><UserButton /></div>}
+            <div data-testid="user-menu"><UserButton /></div>
           </div>
         </header>
+        {runtime.data?.mode==='memory' && <p className="border-b bg-amber-50 px-4 py-2 text-xs text-amber-950" data-testid="storage-limitation-notice">{runtime.data.notice}</p>}
         <main className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
           <Outlet />
         </main>
@@ -186,7 +156,8 @@ function Shell() {
 
 export function RequireSignIn({ children }: { children: React.ReactNode }) {
   const loc = useLocation();
-  if (demoSession()) return <>{children}</>;
+  const realAuth = useClerkAvailable();
+  if (!realAuth) return <Navigate to="/sign-in" replace />;
   return (
     <>
       <Show when="signed-in">{children}</Show>

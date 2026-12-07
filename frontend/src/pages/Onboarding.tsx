@@ -18,7 +18,7 @@ function OnboardingForm() {
   const { t, i18n } = useTranslation();
   const nav = useNavigate();
   const me = useMe();
-  const [role, setRole] = useState<R>("farmer");
+  const [role, setRole] = useState<R>(()=>{const r=sessionStorage.getItem('fg_registration_role');return r==='trader'||r==='storage_manager'?r:'farmer';});
   const [f, setF] = useState({ full_name: "", phone: "", district_id: "", village: "", taluka: "", land_acres: "", fpo_name: "", business_name: "", gstin: "", apmc_license_no: "",
     pincode: "", main_crops: "", city: "", address: "", business_type: "wholesaler", commodities: "", facility_name: "", storage_type: "cold", supported_commodities: "", capacity_tonnes: "" });
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setF({ ...f, [k]: e.target.value });
@@ -86,7 +86,7 @@ function OnboardingForm() {
             <Field label={`${t("onboarding.apmc")} (${t("common.optional")})`}><Input value={f.apmc_license_no} onChange={set("apmc_license_no")} data-testid="onboarding-apmc-input" /></Field>
             <Field label={x("businessType")}>
               <NativeSelect value={f.business_type} onChange={set("business_type")} data-testid="onboarding-business-type-select">
-                {["wholesaler", "retailer", "exporter", "processor", "commission agent"].map((b) => <option key={b} value={b}>{b}</option>)}
+                {["wholesaler", "retailer", "restaurant", "institutional buyer", "exporter", "processor", "commission agent"].map((b) => <option key={b} value={b}>{b}</option>)}
               </NativeSelect>
             </Field>
             <Field label={x("commodities")}><Input required placeholder="Onion, Potato" value={f.commodities} onChange={set("commodities")} data-testid="onboarding-commodities-input" /></Field>
@@ -100,7 +100,7 @@ function OnboardingForm() {
             </Field>
             <Field label={x("supported")}><Input required placeholder="Onion, Potato" value={f.supported_commodities} onChange={set("supported_commodities")} data-testid="onboarding-supported-input" /></Field>
             <Field label={x("capacity")}><Input required type="number" min="1" value={f.capacity_tonnes} onChange={set("capacity_tonnes")} data-testid="onboarding-capacity-input" /></Field>
-            <Field label={x("docs") + o} hint={x("docsNote")} className="sm:col-span-2"><Input type="file" accept=".pdf,image/*" data-testid="onboarding-docs-input" /></Field>
+            <p className="text-xs text-muted-foreground sm:col-span-2" data-testid="onboarding-document-notice">Facility photos can be added after registration. This version does not collect private identity documents.</p>
           </>}
         </div>
         {role === "trader" && <p className="rounded-lg bg-[#E0F2FE] px-3 py-2 text-sm text-[#0C4A6E]">{t("onboarding.traderNote")}</p>}

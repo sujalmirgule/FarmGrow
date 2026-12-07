@@ -1,2 +1,1 @@
-postgresql=15+248+deb12u2
-postgresql-contrib=15+248+deb12u2
+espeak-ng=1.51+dfsg-10+deb12u2
