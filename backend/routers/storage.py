@@ -1,14 +1,14 @@
 from datetime import date, timedelta
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from lib.authz import require_role
 from lib.capacity import chamber_capacity, sum_capacity
 from lib.db import get_session
-from routers.demo import guard_demo, same_world
 from lib.helpers import ensure_crop, names_for, not_found, now_utc
+from lib.media import media_for
 from lib.notify import audit, flush_email_queue, notify
 from models.orm import (
     CropReference, District, Inspection, StorageAlert, StorageBooking, StorageChamber, StorageFacility, StorageLot,
@@ -28,6 +28,7 @@ async def facility_out(s: AsyncSession, f: StorageFacility, start: date | None =
     start = start or date.today()
     end = end or start + timedelta(days=WINDOW)
     out = FacilityOut.model_validate(f)
+    out.images = await media_for(s, "facility", f.id)
     chambers = (await s.execute(select(StorageChamber).where(StorageChamber.facility_id == f.id)
                                 .order_by(StorageChamber.name))).scalars().all()
     caps = []
@@ -49,6 +50,9 @@ async def booking_outs(s: AsyncSession, rows: list[StorageBooking], show_request
         f = await s.get(StorageFacility, b.facility_id)
         c = await s.get(StorageChamber, b.chamber_id)
         o.facility_name, o.chamber_name = (f.name if f else None), (c.name if c else None)
+        if f:
+            o.facility_address, o.facility_contact_phone = f.address, f.contact_phone
+            o.facility_latitude, o.facility_longitude, o.facility_google_maps_url = f.latitude, f.longitude, f.google_maps_url
         u = names.get(b.requester_id)
         o.requester_name = u.full_name if u else None
         if show_requester_contact and u:
@@ -65,12 +69,16 @@ def estimate_cost(qty_kg: float, rate: float, start: date, end: date) -> float:
 
 # ---------------------------------------------------------------- discovery & requests (farmers / traders)
 @router.get("/storage/facilities", response_model=list[FacilityOut])
-async def discover(district_id: int | None = None, start: date | None = None, end: date | None = None,
+async def discover(district_id: int | None = None, location_query: str | None = None, start: date | None = None, end: date | None = None,
                    min_available_kg: float | None = None,
                    m: User = Depends(require_role("farmer", "trader", "admin")), s: AsyncSession = Depends(get_session)):
-    q = select(StorageFacility).where(StorageFacility.status == "approved", same_world(StorageFacility.is_demo, m))
+    q = select(StorageFacility).where(StorageFacility.status == "approved", StorageFacility.is_demo.is_(False))
     if district_id:
         q = q.where(StorageFacility.district_id == district_id)
+    if location_query and (term := location_query.strip()):
+        pattern = f"%{term}%"
+        q = q.where(or_(StorageFacility.address.ilike(pattern), StorageFacility.city.ilike(pattern),
+                         StorageFacility.village.ilike(pattern), StorageFacility.pincode.ilike(pattern)))
     start = start or date.today()
     end = end if end and end > start else start + timedelta(days=WINDOW)
     out = [await facility_out(s, f, start, end) for f in (await s.execute(q.order_by(StorageFacility.name))).scalars()]
@@ -86,7 +94,8 @@ async def request_booking(body: BookingIn, m: User = Depends(require_role("farme
     f = await s.get(StorageFacility, body.facility_id)
     if not f or f.status != "approved":
         raise HTTPException(422, "Facility is not available")
-    guard_demo(m, f.is_demo)
+    if f.is_demo:
+        raise HTTPException(404, "Facility not found")
     c = await s.get(StorageChamber, body.chamber_id)
     if not c or c.facility_id != f.id or c.status != "active":
         raise HTTPException(422, "Chamber is not available")

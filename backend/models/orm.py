@@ -59,10 +59,12 @@ class CropReference(Base, TimestampMixin):
     __tablename__ = "crop_reference_data"
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
     crop_id: Mapped[int] = mapped_column(ForeignKey("crops.id"), index=True)
+    variety: Mapped[str | None] = mapped_column(String(80), index=True)
     crop_duration_days_min: Mapped[int | None] = mapped_column(Integer)
     crop_duration_days_max: Mapped[int | None] = mapped_column(Integer)
     maturity_indicators_en: Mapped[str | None] = mapped_column(Text)
     maturity_indicators_mr: Mapped[str | None] = mapped_column(Text)
+    handling_notes: Mapped[str | None] = mapped_column(Text)
     storage_temp_c_min: Mapped[float | None] = mapped_column(Numeric(5, 1, asdecimal=False))
     storage_temp_c_max: Mapped[float | None] = mapped_column(Numeric(5, 1, asdecimal=False))
     storage_rh_min: Mapped[int | None] = mapped_column(Integer)
@@ -72,27 +74,12 @@ class CropReference(Base, TimestampMixin):
     source_name: Mapped[str] = mapped_column(String(200))
     source_url: Mapped[str | None] = mapped_column(String(500))
     source_citation: Mapped[str] = mapped_column(Text)
+    reliability: Mapped[str] = mapped_column(String(40), default="draft")
+    last_reviewed_at: Mapped[date | None] = mapped_column(Date)
     status: Mapped[str] = mapped_column(String(20), default="draft", index=True)  # draft | verified | retired
     version: Mapped[int] = mapped_column(Integer, default=1)
     verified_by: Mapped[str | None] = mapped_column(ForeignKey("users.id"))
     verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-
-
-class MarketPrice(Base):
-    __tablename__ = "market_prices"
-    __table_args__ = (UniqueConstraint("crop_id", "market_id", "variety", "price_date", "source", name="uq_price"),)
-    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
-    crop_id: Mapped[int] = mapped_column(ForeignKey("crops.id"), index=True)
-    market_id: Mapped[int] = mapped_column(ForeignKey("markets.id"), index=True)
-    variety: Mapped[str] = mapped_column(String(80), default="")
-    price_date: Mapped[date] = mapped_column(Date, index=True)
-    min_price: Mapped[float] = mapped_column(Money)
-    max_price: Mapped[float] = mapped_column(Money)
-    modal_price: Mapped[float] = mapped_column(Money)
-    source: Mapped[str] = mapped_column(String(20))  # agmarknet | admin_entered | demo
-    source_ref: Mapped[str | None] = mapped_column(String(300))
-    entered_by: Mapped[str | None] = mapped_column(ForeignKey("users.id"))
-    last_updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
 # ---------------------------------------------------------------- identity
@@ -140,6 +127,11 @@ class TraderProfile(Base):
     gstin: Mapped[str | None] = mapped_column(String(15))
     apmc_license_no: Mapped[str | None] = mapped_column(String(60))
     verification_status: Mapped[str] = mapped_column(String(20), default="pending", index=True)
+    gstin_format_valid: Mapped[bool] = mapped_column(Boolean, default=False)
+    verification_provider: Mapped[str | None] = mapped_column(String(60))
+    verification_checked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    verification_response: Mapped[dict | None] = mapped_column(JSON)
+    verification_attempts: Mapped[int] = mapped_column(Integer, default=0)
     verification_note: Mapped[str | None] = mapped_column(Text)
     verified_by: Mapped[str | None] = mapped_column(ForeignKey("users.id"))
     verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
@@ -165,6 +157,23 @@ class HarvestDeclaration(Base, TimestampMixin):
     district_id: Mapped[int] = mapped_column(ForeignKey("districts.id"))
     status: Mapped[str] = mapped_column(String(20), default="declared", index=True)  # declared|harvested|listed|cancelled
     visible_to_buyers: Mapped[bool] = mapped_column(Boolean, default=True)
+    is_demo: Mapped[bool] = mapped_column(Boolean, default=False)
+
+
+class MediaAsset(Base, TimestampMixin):
+    """Cloudinary-backed image metadata. The provider secret never leaves the backend."""
+    __tablename__ = "media_assets"
+    __table_args__ = (UniqueConstraint("entity_type", "entity_id", "public_id", name="uq_media_asset"),)
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    owner_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    entity_type: Mapped[str] = mapped_column(String(20), index=True)  # declaration | listing | facility
+    entity_id: Mapped[str] = mapped_column(String(36), index=True)
+    public_id: Mapped[str] = mapped_column(String(400), unique=True)
+    secure_url: Mapped[str] = mapped_column(String(1000))
+    format: Mapped[str] = mapped_column(String(12))
+    bytes: Mapped[int] = mapped_column(Integer)
+    width: Mapped[int | None] = mapped_column(Integer)
+    height: Mapped[int | None] = mapped_column(Integer)
     is_demo: Mapped[bool] = mapped_column(Boolean, default=False)
 
 
@@ -302,6 +311,13 @@ class StorageFacility(Base, TimestampMixin):
     manager_id: Mapped[str] = mapped_column(ForeignKey("users.id"), index=True)
     name: Mapped[str] = mapped_column(String(160))
     address: Mapped[str] = mapped_column(String(300))
+    state: Mapped[str] = mapped_column(String(80), default="Maharashtra")
+    city: Mapped[str] = mapped_column(String(120))
+    village: Mapped[str] = mapped_column(String(120))
+    pincode: Mapped[str] = mapped_column(String(6))
+    latitude: Mapped[float] = mapped_column(Numeric(9, 6, asdecimal=False))
+    longitude: Mapped[float] = mapped_column(Numeric(9, 6, asdecimal=False))
+    google_maps_url: Mapped[str] = mapped_column(String(1000))
     district_id: Mapped[int] = mapped_column(ForeignKey("districts.id"), index=True)
     facility_type: Mapped[str] = mapped_column(String(30), default="cold")  # cold|ambient|controlled_atmosphere
     contact_phone: Mapped[str | None] = mapped_column(String(20))

@@ -2,6 +2,7 @@
 frontend/src/types/api.ts — change both in the same edit."""
 
 from datetime import date, datetime
+from urllib.parse import urlparse
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
@@ -27,6 +28,10 @@ class MeOut(ORM):
     onboarded: bool
     trader_verification: str | None = None  # pending | verified | rejected (traders only)
     trader_verification_note: str | None = None
+    trader_gstin_format_valid: bool | None = None
+    trader_verification_provider: str | None = None
+    trader_verification_checked_at: datetime | None = None
+    trader_gstin: str | None = None
     is_demo: bool = False
     details: dict[str, str | float | list[str] | None] = {}
 
@@ -42,14 +47,14 @@ class OnboardingIn(BaseModel):
     land_acres: float | None = Field(default=None, gt=0, le=10000)
     fpo_name: str | None = Field(default=None, max_length=160)
     business_name: str | None = Field(default=None, max_length=160)
-    gstin: str | None = Field(default=None, pattern=r"^[0-9]{2}[A-Z0-9]{13}$")
+    gstin: str | None = Field(default=None, min_length=15, max_length=15)
     apmc_license_no: str | None = Field(default=None, max_length=60)
     details: dict[str, str | float | list[str] | None] = {}
 
     @model_validator(mode="after")
     def _trader_needs_business(self):
-        if self.role == "trader" and not (self.business_name and self.business_name.strip()):
-            raise ValueError("business_name is required for traders")
+        if self.role == "trader" and (not (self.business_name and self.business_name.strip()) or not self.gstin):
+            raise ValueError("business_name and gstin are required for traders")
         return self
 
 
@@ -58,6 +63,10 @@ class MePatch(BaseModel):
     full_name: str | None = Field(default=None, min_length=2, max_length=120)
     phone: str | None = Field(default=None, pattern=r"^[6-9]\d{9}$")
     details: dict[str, str | float | list[str] | None] | None = None
+
+
+class TraderGstinIn(BaseModel):
+    gstin: str = Field(min_length=15, max_length=15)
 
 
 # ---------------------------------------------------------------- reference
@@ -92,10 +101,12 @@ class ReferenceOut(BaseModel):
 class CropReferenceOut(ORM):
     id: str
     crop_id: int
+    variety: str | None
     crop_duration_days_min: int | None
     crop_duration_days_max: int | None
     maturity_indicators_en: str | None
     maturity_indicators_mr: str | None
+    handling_notes: str | None
     storage_temp_c_min: float | None
     storage_temp_c_max: float | None
     storage_rh_min: int | None
@@ -105,6 +116,8 @@ class CropReferenceOut(ORM):
     source_name: str
     source_url: str | None
     source_citation: str
+    reliability: str
+    last_reviewed_at: date | None
     status: str
     version: int
     verified_at: datetime | None
@@ -112,10 +125,12 @@ class CropReferenceOut(ORM):
 
 class CropReferenceIn(BaseModel):
     crop_id: int
+    variety: str | None = Field(default=None, max_length=80)
     crop_duration_days_min: int | None = Field(default=None, gt=0, le=2000)
     crop_duration_days_max: int | None = Field(default=None, gt=0, le=2000)
     maturity_indicators_en: str | None = None
     maturity_indicators_mr: str | None = None
+    handling_notes: str | None = Field(default=None, max_length=4000)
     storage_temp_c_min: float | None = Field(default=None, ge=-30, le=40)
     storage_temp_c_max: float | None = Field(default=None, ge=-30, le=40)
     storage_rh_min: int | None = Field(default=None, ge=0, le=100)
@@ -125,9 +140,23 @@ class CropReferenceIn(BaseModel):
     source_name: str = Field(min_length=3, max_length=200)
     source_url: str | None = Field(default=None, max_length=500)
     source_citation: str = Field(min_length=5)
+    reliability: str = Field(default="admin_review_required", max_length=40)
+    last_reviewed_at: date | None = None
 
 
 # ---------------------------------------------------------------- harvest
+class MediaOut(ORM):
+    id: str
+    entity_type: str
+    entity_id: str
+    secure_url: str
+    format: str
+    bytes: int
+    width: int | None
+    height: int | None
+    created_at: datetime
+
+
 class DeclarationIn(BaseModel):
     crop_id: int
     variety: str | None = Field(default=None, max_length=80)
@@ -151,6 +180,18 @@ class DeclarationStatusIn(BaseModel):
     status: Literal["harvested", "cancelled"]
 
 
+class MaturityEstimateOut(BaseModel):
+    available: bool
+    estimated_from: date | None = None
+    estimated_to: date | None = None
+    explanation: str
+    source_name: str | None = None
+    source_url: str | None = None
+    source_citation: str | None = None
+    reliability: str | None = None
+    last_reviewed_at: date | None = None
+
+
 class DeclarationOut(ORM):
     id: str
     farmer_id: str
@@ -168,6 +209,7 @@ class DeclarationOut(ORM):
     visible_to_buyers: bool
     is_demo: bool
     created_at: datetime
+    images: list[MediaOut] = []
 
 
 class ListingIn(BaseModel):
@@ -210,6 +252,7 @@ class ListingOut(ORM):
     status: str
     is_demo: bool
     created_at: datetime
+    images: list[MediaOut] = []
 
 
 # ---------------------------------------------------------------- requirements & matching
@@ -278,6 +321,7 @@ class MatchOut(BaseModel):
     score: int
     breakdown: dict[str, int]
     is_demo: bool
+    images: list[MediaOut] = []
 
 
 # ---------------------------------------------------------------- offers & deals
@@ -326,6 +370,7 @@ class OfferOut(ORM):
     latest: RevisionOut | None = None
     revisions: list[RevisionOut] = []
     can_respond: bool = False
+    listing_images: list[MediaOut] = []
 
 
 class DealOut(ORM):
@@ -407,6 +452,13 @@ class ChamberIn(BaseModel):
 class FacilityIn(BaseModel):
     name: str = Field(min_length=3, max_length=160)
     address: str = Field(min_length=5, max_length=300)
+    state: str = Field(default="Maharashtra", min_length=2, max_length=80)
+    city: str = Field(min_length=2, max_length=120)
+    village: str = Field(min_length=2, max_length=120)
+    pincode: str = Field(pattern=r"^\d{6}$")
+    latitude: float = Field(ge=-90, le=90)
+    longitude: float = Field(ge=-180, le=180)
+    google_maps_url: str = Field(min_length=10, max_length=1000)
     district_id: int
     facility_type: Literal["cold", "ambient", "controlled_atmosphere"] = "cold"
     contact_phone: str | None = Field(default=None, pattern=r"^[6-9]\d{9}$")
@@ -415,12 +467,37 @@ class FacilityIn(BaseModel):
     min_duration_days: int = Field(default=30, ge=1, le=365)
     chambers: list[ChamberIn] = Field(min_length=1, max_length=50)
 
+    @model_validator(mode="after")
+    def _location(self):
+        host = (urlparse(self.google_maps_url).hostname or "").lower()
+        if host not in {"www.google.com", "google.com", "maps.app.goo.gl", "goo.gl"}:
+            raise ValueError("google_maps_url must be a Google Maps share link")
+        return self
+
 
 class FacilityPatch(BaseModel):
     description: str | None = Field(default=None, max_length=2000)
     contact_phone: str | None = Field(default=None, pattern=r"^[6-9]\d{9}$")
     rate_per_tonne_month: float | None = Field(default=None, gt=0, le=1_000_000)
     min_duration_days: int | None = Field(default=None, ge=1, le=365)
+    address: str | None = Field(default=None, min_length=5, max_length=300)
+    state: str | None = Field(default=None, min_length=2, max_length=80)
+    city: str | None = Field(default=None, min_length=2, max_length=120)
+    village: str | None = Field(default=None, min_length=2, max_length=120)
+    pincode: str | None = Field(default=None, pattern=r"^\d{6}$")
+    latitude: float | None = Field(default=None, ge=-90, le=90)
+    longitude: float | None = Field(default=None, ge=-180, le=180)
+    google_maps_url: str | None = Field(default=None, min_length=10, max_length=1000)
+
+    @model_validator(mode="after")
+    def _coordinates_together(self):
+        if (self.latitude is None) != (self.longitude is None):
+            raise ValueError("latitude and longitude must be updated together")
+        if self.google_maps_url:
+            host = (urlparse(self.google_maps_url).hostname or "").lower()
+            if host not in {"www.google.com", "google.com", "maps.app.goo.gl", "goo.gl"}:
+                raise ValueError("google_maps_url must be a Google Maps share link")
+        return self
 
 
 class CapacityOut(BaseModel):
@@ -448,6 +525,13 @@ class FacilityOut(ORM):
     manager_name: str | None = None
     name: str
     address: str
+    state: str
+    city: str
+    village: str
+    pincode: str
+    latitude: float
+    longitude: float
+    google_maps_url: str
     district_id: int
     facility_type: str
     contact_phone: str | None
@@ -460,6 +544,7 @@ class FacilityOut(ORM):
     created_at: datetime
     capacity: CapacityOut | None = None
     chambers: list[ChamberOut] = []
+    images: list[MediaOut] = []
 
 
 class BookingIn(BaseModel):
@@ -486,6 +571,11 @@ class BookingOut(ORM):
     id: str
     facility_id: str
     facility_name: str | None = None
+    facility_address: str | None = None
+    facility_contact_phone: str | None = None
+    facility_latitude: float | None = None
+    facility_longitude: float | None = None
+    facility_google_maps_url: str | None = None
     chamber_id: str
     chamber_name: str | None = None
     requester_id: str
@@ -581,38 +671,6 @@ class ManagerDashboardOut(BaseModel):
     open_alerts: int
 
 
-# ---------------------------------------------------------------- prices
-class PriceOut(ORM):
-    id: str
-    crop_id: int
-    market_id: int
-    variety: str
-    price_date: date
-    min_price: float
-    max_price: float
-    modal_price: float
-    source: str
-    source_ref: str | None
-    last_updated_at: datetime
-
-
-class PriceIn(BaseModel):
-    crop_id: int
-    market_id: int
-    variety: str = Field(default="", max_length=80)
-    price_date: date
-    min_price: float = Field(gt=0, le=1_000_000)
-    max_price: float = Field(gt=0, le=1_000_000)
-    modal_price: float = Field(gt=0, le=1_000_000)
-    source_ref: str = Field(min_length=3, max_length=300)
-
-    @model_validator(mode="after")
-    def _order(self):
-        if not (self.min_price <= self.modal_price <= self.max_price):
-            raise ValueError("Prices must satisfy min <= modal <= max")
-        return self
-
-
 # ---------------------------------------------------------------- notifications / admin / dashboard
 class NotificationOut(ORM):
     id: str
@@ -641,6 +699,9 @@ class AdminUserOut(ORM):
     business_name: str | None = None
     gstin: str | None = None
     apmc_license_no: str | None = None
+    trader_gstin_format_valid: bool | None = None
+    trader_verification_provider: str | None = None
+    trader_verification_checked_at: datetime | None = None
 
 
 class RoleIn(BaseModel):

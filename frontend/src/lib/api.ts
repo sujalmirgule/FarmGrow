@@ -22,10 +22,15 @@ export function setTokenGetter(fn: (() => Promise<string | null>) | null) {
 
 type JsonBody = unknown;
 
-// Demo sessions (lib/demo.ts) take precedence over Clerk so a mentor demo never touches a real account.
 async function authHeaders(): Promise<Record<string, string>> {
   const token = tokenGetter ? await tokenGetter() : null;
   return token ? { Authorization: `Bearer ${token}` } : {};
+}
+
+export async function apiUpload<T>(path: string, form: FormData): Promise<T> {
+  const res = await fetch(`${BASE}${path}`, { method: "POST", headers: await authHeaders(), body: form });
+  if (!res.ok) throw new ApiError(res.status, await res.json().catch(() => null));
+  return await res.json() as T;
 }
 
 /** POST and read a server-sent-event stream; calls onEvent for each `data:` JSON payload. */

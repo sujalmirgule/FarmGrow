@@ -8,21 +8,22 @@ const mr: Dict = {
     none: "अद्याप काही नाही", optional: "ऐच्छिक", required: "आवश्यक", actions: "कृती", status: "स्थिती",
     crop: "पीक", variety: "वाण", grade: "दर्जा", district: "जिल्हा", qty: "प्रमाण", qtyKg: "प्रमाण (किलो)",
     price: "दर", pricePerQtl: "दर (₹/क्विंटल)", from: "पासून", to: "पर्यंत", date: "तारीख", notes: "टीप",
-    demo: "डेमो माहिती", select: "निवडा", search: "शोधा", all: "सर्व", yes: "होय", no: "नाही", back: "मागे",
+    select: "निवडा", search: "शोधा", all: "सर्व", yes: "होय", no: "नाही", back: "मागे",
     unavailable: "सध्या माहिती लोड होऊ शकली नाही.", signOut: "बाहेर पडा", language: "भाषा",
     disclaimer: "FarmGrow खरेदीदार व विक्रेत्यांना जोडते. पैसे, दर्जा किंवा वितरणाची हमी FarmGrow देत नाही.",
   },
   nav: {
     dashboard: "डॅशबोर्ड", harvests: "माझी काढणी", requirements: "खरेदी मागण्या", myRequirements: "माझ्या मागण्या",
     supply: "पुरवठा शोधा", offers: "ऑफर", deals: "व्यवहार", pools: "सामूहिक पुरवठा", storage: "शीतगृह",
-    facilities: "सुविधा", bookings: "बुकिंग विनंत्या", inventory: "साठा व सूचना", prices: "बाजारभाव",
+    facilities: "सुविधा", bookings: "बुकिंग विनंत्या", inventory: "साठा व सूचना",
     notifications: "सूचना", verifications: "पडताळणी", users: "वापरकर्ते", reference: "पीक संदर्भ माहिती",
     sellStore: "विका की साठवा", assistant: "FarmGrow AI सहाय्यक", profile: "प्रोफाइल व सेटिंग्ज", businessProfile: "व्यवसाय प्रोफाइल",
     orders: "ऑर्डर व डिलिव्हरी", messages: "संदेश व सूचना", myFacility: "माझी सुविधा व दर", activeStorage: "सक्रिय साठा व सूचना",
-    findHarvest: "काढणी शोधा",
+    findHarvest: "काढणी शोधा", connections: "संदेश व संपर्क",
   },
   role: { farmer: "शेतकरी", trader: "व्यापारी / खरेदीदार", storage_manager: "शीतगृह व्यवस्थापक", admin: "प्रशासक" },
   status: {
+    changes_proposed: "बदल सुचवले", in_fulfilment: "माल वाहतुकीत",
     declared: "नोंदवले", harvested: "काढणी झाली", listed: "यादीत", cancelled: "रद्द", active: "सक्रिय",
     sold_out: "विकले गेले", withdrawn: "मागे घेतले", open: "खुली", fulfilled: "पूर्ण", closed: "बंद",
     pending: "प्रलंबित", countered: "प्रति-ऑफर", accepted: "स्वीकारले", rejected: "नाकारले", expired: "मुदत संपली",
@@ -30,7 +31,7 @@ const mr: Dict = {
     committed: "वचनबद्ध", declined: "नाकारले", forming: "तयार होत आहे", target_reached: "लक्ष्य गाठले",
     buyer_confirmed: "खरेदीदाराने निश्चित केले", requested: "विनंती केली", approved: "मंजूर", verified: "पडताळलेले",
     in_storage: "साठवणुकीत", partially_released: "अंशतः बाहेर", released: "बाहेर काढले", suspended: "निलंबित",
-    draft: "मसुदा — पडताळणी आवश्यक", retired: "निवृत्त",
+    draft: "मसुदा — पडताळणी आवश्यक", retired: "निवृत्त", invalid: "अवैध", inactive: "निष्क्रिय", unable_to_verify: "पडताळणी शक्य नाही",
   },
   landing: {
     eyebrow: "महाराष्ट्र · मराठी / English",
@@ -40,7 +41,6 @@ const mr: Dict = {
     f1: "आगाऊ काढणी नोंद", f1b: "खरेदीदारांना आठवडे आधी येणारा पुरवठा दिसतो; काढणीपूर्वी तुम्हाला आठवण मिळते.",
     f2: "सामूहिक पुरवठा", f2b: "अनेक शेतकरी एका मोठ्या ऑर्डरसाठी स्वतःचे प्रमाण वचनबद्ध करतात — इच्छा म्हणजे वचनबद्धता नाही.",
     f3: "शीतगृह बुकिंग", f3b: "निश्चित बुकिंग व प्रत्यक्ष साठ्यावरून थेट क्षमता; प्रत्येक विनंती व्यवस्थापक मंजूर करतात.",
-    pricesTitle: "ताजे बाजारभाव", pricesNote: "प्रत्येक दरासोबत स्रोत व तारीख. डेमो आकडे स्पष्टपणे दर्शवले आहेत.",
   },
   onboarding: {
     title: "तुमचे FarmGrow खाते सेट करा", subtitle: "तुम्ही FarmGrow कसे वापरणार ते निवडा. नंतर बदलासाठी प्रशासकाची मदत लागेल.",
@@ -124,12 +124,6 @@ const mr: Dict = {
       booking_end_nearing: "बुकिंग {{end}} रोजी संपते", reading_out_of_range: "लॉट {{lot}} साठी मर्यादेबाहेर नोंद",
     },
   },
-  prices: {
-    title: "बाजारभाव", sub: "स्रोत, बाजार व तारखेसह APMC दर. FarmGrow कधीही दरांचा अंदाज किंवा भाकीत करत नाही.",
-    market: "बाजार", min: "किमान", max: "कमाल", modal: "सरासरी", source: "स्रोत", updated: "शेवटचे अपडेट", priceDate: "दराची तारीख",
-    src: { agmarknet: "अॅगमार्कनेट", admin_entered: "प्रशासकाने नोंदवलेले", demo: "डेमो माहिती" }, add: "पडताळलेला दर जोडा", sourceRef: "स्रोत संदर्भ",
-    agmarkPending: "data.gov.in API की जोडल्यानंतर थेट अॅगमार्कनेट आयात सुरू होईल.",
-  },
   notif: {
     title: "सूचना", markAll: "सर्व वाचले", empty: "अद्याप सूचना नाहीत.",
     t: {
@@ -160,14 +154,6 @@ const mr: Dict = {
     newRef: "संदर्भ जोडा", citation: "संदर्भ उल्लेख", sourceName: "स्रोताचे नाव", sourceUrl: "स्रोत URL", lifeDays: "साठवण कालावधी (दिवस)",
     rh: "आर्द्रता %", maturity: "परिपक्वतेची लक्षणे", verifyRef: "पडताळले म्हणून चिन्हांकित करा",
   },
-  demo: {
-    mode: "डेमो मोड", explore: "डेमो पहा", exit: "डेमोतून बाहेर", switchRole: "भूमिका बदला",
-    pickTitle: "FarmGrow लगेच पहा", pickSub: "नोंदणी, पासवर्ड किंवा OTP नाही. महाराष्ट्रातील नमुना माहितीसह तयार डेमो खाते उघडेल. डेमो खाती खऱ्या वापरकर्त्यांपासून वेगळी ठेवली आहेत.",
-    as_farmer: "शेतकरी म्हणून पहा", as_trader: "व्यापारी म्हणून पहा", as_storage_manager: "शीतगृह व्यवस्थापक म्हणून पहा", as_admin: "प्रशासक म्हणून पहा",
-    d_farmer: "काढणी नियोजन, खरेदी मागण्या, ऑफर वाटाघाटी, शीतगृह बुकिंग.", d_trader: "मागणी नोंदवा, काढणी शोधा, ऑफर पाठवा, व्यवहार पहा.",
-    d_storage_manager: "बुकिंग मंजूर करा, माल आवक/जावक नोंदवा, सूचना पहा.", d_admin: "व्यापारी व सुविधा पडताळणी, संदर्भ माहिती.",
-    orReal: "किंवा खरे खाते वापरा", realNote: "ईमेल व पासवर्डने नोंदणी करा, नंतर तुमच्या भूमिकेची माहिती भरा.",
-  },
   x: {
     ssTitle: "विका की साठवा गणक", ssSub: "आत्ता विकणे आणि साठवून नंतर विकणे यांची तुलना. खालील सर्व आकडे तुम्ही भरलेले आहेत.",
     ssAssume: "भविष्यातील भाव हा तुमचा अंदाज आहे — FarmGrow किंवा AI चे भाकीत नाही. निकाल अंदाजे आहेत, हमी नाही.",
@@ -189,7 +175,7 @@ const mr: Dict = {
     aiSuggest1: "माझ्या कांद्याला कोणते खरेदीदार आहेत?", aiSuggest2: "माझ्या ऑफर समजावून सांगा", aiSuggest3: "माझी प्रलंबित कामे दाखवा",
     aiSuggestT1: "माझ्या मागणीसाठी कांद्याच्या याद्या शोधा", aiSuggestT2: "खरेदी सारांश", aiSuggestT3: "सामूहिक ऑर्डरची स्थिती",
     aiSuggestM1: "क्षमता सारांश", aiSuggestM2: "पुढील तपासण्या व माल सोडण्याच्या तारखा", aiSuggestM3: "प्रलंबित बुकिंग विनंत्या",
-    email: "ईमेल", accountType: "खाते प्रकार", demoAccount: "हे सामायिक डेमो खाते आहे. बदल डेमो माहितीतच राहतात.",
+    email: "ईमेल", accountType: "खाते प्रकार",
   },
   errors: { generic: "काहीतरी चुकले", signIn: "पुढे जाण्यासाठी साइन इन करा" },
 };

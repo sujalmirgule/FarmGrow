@@ -1,0 +1,179 @@
+{
+<<<<<<< HEAD
+  "summary": "Phase 5 verification: Groq (openai/gpt-oss-20b) assistant provider, persistent FloatingAssistant, role-nav removal, Marathi text, permissions, draft-only safety, history persistence, and absence of voice. 7/7 new checks passed (1 flaky-on-first-run, reran green); full pre-existing backend suite shows 2 unrelated pre-existing fixture-drift failures (carried from iteration_2/3) plus 1 intermittent xdist event-loop-sharing infra flakiness in test_ai_tools.py, both independent of this Phase 5 change and confirmed passing when isolated.",
+  "passed": 7,
+  "failed": 0,
+  "checks": [
+    {
+      "criterion": "The assistant is a persistent authenticated floating text control",
+      "name": "assistant-floating-control-presence-and-roles",
+      "lane": "browser",
+      "status": "passed",
+      "evidence": "Farmer, trader and storage_manager demo dashboards each show data-testid=floating-assistant-toggle; opening it shows floating-assistant-panel with text input, send, minimize and close controls, mode text 'Text assistant · Marathi & English', zero mic/voice-labelled elements (0 matches for [data-testid*=mic], [aria-label*=mic/voice/speak]). Admin dashboard has 0 floating-assistant-toggle (role!=='admin' gate in AppShell.tsx:184). /app/assistant legacy route still renders without a load-failure banner. Also re-ran successfully through the public ingress https://farmgrow-dev--13vfdb4h.preview.emergentagent.com (only HMR websocket console noise, no functional errors)."
+    },
+    {
+      "criterion": "Groq text responses work in English with grounded role context",
+      "name": "assistant-farmer-grounded-response-persists",
+      "lane": "browser",
+      "status": "passed",
+      "evidence": "Farmer asks 'what buyer requirements match my current harvest listings?' in the panel; 'Checking your records...' thinking state renders, then a completed non-empty answer streams in; closing+reopening the panel keeps the exact same exchange visible; GET /api/assistant/messages confirms the row was saved server-side."
+    },
+    {
+      "criterion": "Groq text responses work in English with grounded role context (farmer/trader/storage_manager, all roles + tool-grounding)",
+      "name": "test_tscheck_assistant_grounded_responses.py",
+      "lane": "backend",
+      "status": "flaky",
+      "evidence": "Real POST /assistant/chat (openai/gpt-oss-20b) for farmer/trader/storage_manager each completed with a 'done' event, non-empty streamed text, and the saved /assistant/messages row; meta.tools for each role contained only tools from that role's own TOOLS entry (lib/ai_tools.py) -- no cross-role tool usage. First combined run: farmer failed with an 'assistant unavailable' error surfaced to the user (see bugs[]); storage_manager/trader passed. Isolated reruns of every parametrized case passed individually (65s-105s each, including the farmer case). Root cause is the shared Groq free-tier 8000 TPM limit returning a non-retried 413 when a request's accumulated tool-result context crosses it, not a code defect -- classified flaky per the pass-on-rerun rule, but recorded as a real occasional user-facing failure mode in bugs[]."
+    },
+    {
+      "criterion": "Marathi text interaction is supported and honest",
+      "name": "assistant-marathi-text-response",
+      "lane": "browser",
+      "status": "passed",
+      "evidence": "Farmer asked the Devanagari question 'माझ्या सध्याच्या विक्री यादीसाठी कोणत्या खरेदीदार गरजा जुळतात?'; the assistant replied fully in Devanagari Marathi grounded in the farmer's actual crop (केळी/Banana, crop_id 11) and correctly reported no open matching requirements -- confirmed via screenshot, not fabricated. Tested only through this browser text flow, not voice."
+    },
+    {
+      "criterion": "Assistant authorization boundaries hold",
+      "name": "test_tscheck_assistant_authorization_boundaries.py",
+      "lane": "backend",
+      "status": "passed",
+      "evidence": "tools_for('farmer')/('trader')/('storage_manager') never cross-expose the other roles' private tools (get_my_requirements/draft_buyer_requirement trader-only, get_capacity_summary/get_booking_requests/get_active_storage/get_storage_schedule manager-only, find_buyer_requirements/get_my_listings farmer-only); tools_for('admin') == []. dispatch() independently refuses a crafted cross-role tool_call ('not available for role farmer' for get_my_requirements and get_capacity_summary) without ever touching the tool's API/DB. POST /assistant/chat with an admin Demo token -> 403 'The assistant is available to farmers, traders and storage managers'. 3 passed."
+    },
+    {
+      "criterion": "The assistant retains existing safe action behavior",
+      "name": "test_tscheck_assistant_safe_draft_action.py",
+      "lane": "backend",
+      "status": "passed",
+      "evidence": "Real POST /assistant/chat (trader) asked to draft a tscheck-safe-draft-watermelon buyer requirement; completed message's meta.drafts contains a kind=requirement draft with status=pending and the exact tscheck- marker in its payload. GET /requirements/mine before vs after is byte-identical (same count, no row with the marker) -- proving draft_buyer_requirement validated and returned a card without ever calling POST /requirements. 1 passed."
+    },
+    {
+      "criterion": "Conversation persistence and controls work",
+      "name": "assistant-farmer-grounded-response-persists (shared artifact, see above)",
+      "lane": "browser",
+      "status": "passed",
+      "evidence": "Same check as the English-grounding browser check above: minimize returns to the small toggle, close+reopen preserves the completed exchange, and GET /assistant/messages shows it persisted server-side across the panel lifecycle. Legacy /app/assistant route reachability verified in assistant-floating-control-presence-and-roles."
+    },
+    {
+      "criterion": "No voice integration has been introduced",
+      "name": "assistant-no-voice-integration-detected",
+      "lane": "browser",
+      "status": "passed",
+      "evidence": "navigator.mediaDevices.getUserMedia, SpeechRecognition/webkitSpeechRecognition and speechSynthesis.speak were all spy-wrapped to throw/flag if invoked; a full send-and-complete chat round triggered none of them (window.__micCalled / __speechCalled both false). No network request during the flow matched /elevenlabs|whisper|speech|audio|\\/tts/i. Panel has zero mic buttons/icons. The saved ELEVENLABS_API_KEY env var (a placeholder text string, not a real key) is never read by backend/routers/assistant.py or any grep hit in the codebase for ElevenLabs/Whisper/Gemini voice usage."
+    },
+    {
+      "criterion": "Existing core workflow protections remain green",
+      "name": "full backend pytest suite (pre-existing files)",
+      "lane": "backend",
+      "status": "flaky",
+      "evidence": "47/50 passed. tests/test_ai_tools.py::TestGroundedData::test_manager_capacity_and_schedule and ::test_unverified_reference_not_exposed fail identically to iteration_2/3's already-documented pre-existing fixture-vs-seed-data drift (unrelated to the Groq provider swap, carried forward unchanged). tests/test_ai_tools.py::TestRoleGating::test_farmer_cannot_call_manager_tool intermittently fails only when run in the same pytest-asyncio process/worker as other async-engine test modules ('attached to a different loop' / 'Event loop is closed' -- a pre-existing pytest-asyncio function-scoped-loop + shared SQLAlchemy async engine fragility in the given test infra, not something touched by this change); it passes reliably every time it is run isolated or serially without that particular file collision. All listing/offer/storage/notification smoke tests (test_tscheck_cold_storage_booking_workflow, test_tscheck_offer_negotiation_and_visibility, test_tscheck_farmer_offer_on_requirement, test_tscheck_demo_apis_recovered, test_tscheck_scheduled_alerts_simulation, etc.) pass."
+    }
+  ],
+  "bugs": [
+    {
+      "severity": "medium",
+      "criterion": "Groq text responses work in English with grounded role context",
+      "description": "When a single assistant turn needs 2+ sequential tool calls (common for role-grounded questions), the accumulated request (system prompt + crop/district reference tables + history + tool results) can cross the Groq org's 8000 TPM on-demand limit, which Groq returns as a non-retried HTTP 413 (only 429 is retried by the SDK). The backend's except-all handler then surfaces this to the user as a generic 'The assistant is unavailable right now. Please try again.' with no indication it was a transient capacity issue, and the turn is lost (not saved, no partial credit). Reproduced directly against the live Groq org-level limit (not mocked): see backend.err.log groq.APIStatusError 413 'Requested 8181/8058... Limit 8000'. Retrying the same question moments later (when the shared TPM budget had recovered) succeeded. Evidence: backend test_tscheck_assistant_grounded_responses.py farmer-case failure + passing rerun; curl reproduction in this session's transcript.",
+      "evidence": "groq.APIStatusError: Error code: 413 - 'Request too large ... on tokens per minute (TPM): Limit 8000, Requested 8181' captured in /var/log/supervisor/backend.err.log; corresponding SSE event {'error': 'The assistant is unavailable right now. Please try again.'} returned to the client; identical question succeeded on retry once TPM budget recovered."
+    }
+  ],
+  "action_items": [
+    "note: Consider trimming system-prompt reference tables (crop/district lists) or the tool-result history sent per round, and/or special-casing a friendlier retry-guided message for Groq 413 TPM errors, to reduce the user-visible failure rate under the project's current Groq on-demand tier (8000 TPM org limit) -- this is a capacity/UX hardening suggestion, not a functional regression.",
+      "note: The pre-existing test_ai_tools.py::TestGroundedData failures (test_manager_capacity_and_schedule, test_unverified_reference_not_exposed) are unchanged fixture/seed-data drift already documented in iteration_2/3 and out of scope for this Phase 5 review.",
+    "note: test_ai_tools.py::TestRoleGating::test_farmer_cannot_call_manager_tool is intermittently affected by a pre-existing pytest-asyncio function-scoped event loop vs shared SQLAlchemy async engine interaction when co-scheduled with other async-DB test modules under the fixed `-n 2 --dist loadscope` xdist config; passes reliably in isolation. Not caused by this iteration's new test files (both rewritten to avoid importing the app/engine directly, per the no-app-import testing rule, after an initial draft of test_tscheck_assistant_safe_draft_action.py was corrected)."
+  ],
+  "retest_needed": true,
+  "notes": [
+    "Voice is confirmed out of scope and absent: no microphone, Whisper, Gemini, or ElevenLabs capability is exercised or reachable from the FloatingAssistant; the stored ELEVENLABS_API_KEY value is a placeholder instruction string, not a credential, and is unused.",
+    "Marathi was verified only through this browser text flow (floating panel), consistent with the briefing's spec_deviations -- no voice/speech recognition or synthesis was tested or expected.",
+    "8 acceptance-matrix criteria were in scope; covered with 4 new browser checks + 3 new backend test files (one criterion covered by both lanes), plus one pre-existing-suite run for the 8th (core workflow protections)."
+  ]
+=======
+  "iteration": 4,
+  "mode": "generate",
+  "summary": "Generated fresh backend pytest + browser-check artifacts against the CURRENT memory-mode build (data_mode=memory, routers/workspace.py + workspace_ai.py, no Postgres/demo). 10 artifacts cover all 8 acceptance_matrix criteria: 19/19 new backend assertions passed; 3/3 browser checks passed (2 of those passed only on retry after transient, non-app causes). No application bugs found. Original Clerk keys remain invalid by the user's own choice; real authenticated signup/login/admin-identity/browser-voice lanes remain BLOCKED and were not claimed as passing.",
+  "passed": 10,
+  "failed": 0,
+  "flaky": 2,
+  "blocked": 0,
+  "checks": [
+    {
+      "criterion": "Original blocker regression (live API, no DB, no demo bypass)",
+      "name": "test_tscheck_memory_mode_public_api_and_no_bypass.py",
+      "lane": "backend",
+      "status": "passed",
+      "evidence": "GET /api/ 200 {status:ok,data_mode:memory}; GET /api/runtime 200 {mode:memory}; GET /api/reference 200 (36 districts, 20 crops); GET /api/me 401 'Not signed in'; GET /api/listings 401; POST /api/demo/login 404; GET /api/me with 'Authorization: Demo forged.fake.token' -> 401 (not accepted). 5 tests passed."
+    },
+    {
+      "criterion": "Original blocker regression (public landing works, no demo)",
+      "name": "public-landing-desktop-renders-no-demo",
+      "lane": "browser",
+      "status": "passed",
+      "evidence": "Desktop 1280x800 landing via public preview ingress: hero-title/nav-login-button/nav-register-button visible, zero 'demo' text occurrences, no horizontal overflow, cross-checked GET /api/ via page.request -> 200 data_mode=memory."
+    },
+    {
+      "criterion": "Original Clerk access — fail-closed honesty in the real running app",
+      "name": "test_tscheck_clerk_fail_closed_honest_state.py",
+      "lane": "backend",
+      "status": "passed",
+      "evidence": "GET /api/clerk/config -> 200 {enabled:false, publishable_key:'', proxy_url:''} given the known-invalid original key pair; GET /api/admin/overview with forged bearer -> 401/403/503; POST /api/me/onboarding unauthenticated -> 401. 3 tests passed. Does NOT attempt to fix/replace the original keys."
+    },
+    {
+      "criterion": "Original Clerk access — honest UI state, not blank page",
+      "name": "sign-in-honest-error-not-blank",
+      "lane": "browser",
+      "status": "passed",
+      "evidence": "/sign-in renders auth-unavailable testid with 'not configured correctly or is unavailable' message (not blank); /app protected route redirects to /sign-in and shows the same honest message. Real signup/login/admin-identity E2E is NOT exercised and is reported BLOCKED (original keys rejected 401, user skipped correction) — not claimed passing."
+    },
+    {
+      "criterion": "Harvest photos, search, offers, revisions, cross-role state",
+      "name": "test_tscheck_harvest_photos_offer_dispatch_review.py",
+      "lane": "backend",
+      "status": "passed",
+      "evidence": "MOCKED IDENTITY (isolated ASGI, own STATE). Requirement blocked pre-verification (403); admin verify -> trader_verification=verified; listing with photo created & discoverable by search; offer -> counter -> accept (own-last-move accept correctly 403, duplicate accept 409); unrelated farmer GET offer -> 404; exactly 1 deal, qty/price match accepted revision; listing available_qty_kg reserved exactly once (5000->3000); unrelated farmer PATCH deal -> 404; farmer dispatch -> in_fulfilment, farmer cannot self-complete (404); trader complete -> completed; 1 review allowed, duplicate (409) and non-participant (404) rejected. 1 test passed."
+    },
+    {
+      "criterion": "Collective supply consistency (pools)",
+      "name": "test_tscheck_collective_supply_pool_consistency.py",
+      "lane": "backend",
+      "status": "passed",
+      "evidence": "MOCKED IDENTITY. Interest (3000+3000) does not reserve (committed_qty_kg=0); commit blocked before trader invite (409); after invite, farmer A commits 3000 (committed=3000); farmer B overcommit of 3500 against 3000 remaining rejected (409), exact 3000 succeeds -> target_reached; trader confirm creates exactly 2 deals of 3000 each at target_price 1600; re-confirm rejected (409). Second test: close blocked (409) while a commitment is outstanding; withdraw releases listing qty (2000 restored); close then succeeds (200). 2 tests passed. Used crop_id=1 (Onion), district_id=1 (Nashik) per seed_facts."
+    },
+    {
+      "criterion": "Storage facility photos, proposal, booking, intake/release/capacity",
+      "name": "test_tscheck_storage_booking_intake_release_capacity.py",
+      "lane": "backend",
+      "status": "passed",
+      "evidence": "MOCKED IDENTITY. Facility+photo pending until admin approval (not discoverable before); booking requested -> pending_kg=4000/reserved_kg=0 (no reservation); manager suggest changed qty/dates -> changes_proposed, still reserved_kg=0; farmer accept-change -> requested@3500; manager approve -> reserved_kg=3500, occupied_kg=0; over-intake (4000 on 3500 approved) rejected 409; intake 3500 -> occupied_kg=3500; inspection poor condition -> alert generated; partial release 1500 -> partially_released; complete blocked while qty remains (409); full release -> released (0kg); complete -> completed (200); unrelated manager cannot see booking / cannot edit facility (404). 1 test passed. No physical/sensor claims made — only recorded manual data."
+    },
+    {
+      "criterion": "Owner-entered business directory, recipient connections, messages, ratings",
+      "name": "test_tscheck_business_directory_connections_reviews.py",
+      "lane": "backend",
+      "status": "passed",
+      "evidence": "MOCKED IDENTITY. Owner-published business shows verification='Owner-entered · not independently verified', average_rating null initially; farmer connection request created; requester cannot accept own request (404); admin cannot impersonate recipient (404); only recipient (owner) accepts; third party denied thread read/write (404) both before and after messages exist; both participants message successfully; only recipient completes (requester attempt -> 404); one review allowed (duplicate 409, non-requester/self 404, non-participant 404); directory listing shows average_rating=5, review_count=1 with author/date fields present. 1 test passed."
+    },
+    {
+      "criterion": "Groq, deterministic calculator, crop reference and voice",
+      "name": "test_tscheck_groq_calculator_reference_voice.py",
+      "lane": "backend",
+      "status": "flaky",
+      "evidence": "5 of 5 tests passed on rerun. /api/calc/sell-vs-store output byte-for-byte matches lib.calc.sell_vs_store() for the same inputs, including the 'estimates, not guaranteed returns' disclosure labels; per-user last calculation isolated. Crop reference: draft not shown via GET /crops/{id}/guidance until POST .../verify, then shown with real source_name attributed. scoped() (routers.workspace_ai) directly verified to strip email/phone/photos keys and to exclude an offer the test user is not party to. LIVE Groq chat (English + Marathi) and LIVE Groq Whisper transcription (real backend/tests/fixtures/tscheck_speech_en.wav) both succeeded, persisting the assistant reply to the user's own message history. GROQ_API_KEY value itself was never read/printed. First attempt hit a live-provider 429 (Groq account-level rate limit) on back-to-back calls — a provider throttle, not an app bug; passed cleanly on retry after a short wait."
+    },
+    {
+      "criterion": "UI wiring, navigation resilience and forms",
+      "name": "registration-role-select-and-mobile-resilience",
+      "lane": "browser",
+      "status": "flaky",
+      "evidence": "Passed on retry. /sign-up role picker (farmer/trader/storage_manager) toggles aria-pressed correctly and still shows the honest auth-unavailable state (not a blank/crashed form); zero horizontal overflow at 1280x800 and 390x844 (mobile); landing and signup both render cleanly at mobile viewport; unknown route falls back to landing without a crash. First attempt failed with a Vite HMR 'Failed to load src/main.tsx' overlay coinciding with concurrent application file edits happening mid-session (stale DemoAccess import errors observed in frontend logs at that same window); current Landing.tsx has no DemoAccess reference and the check passed cleanly once the dev server settled."
+    }
+  ],
+  "bugs": [],
+  "action_items": [
+    "Real authenticated Clerk signup/login/logout/all-role browser E2E remains BLOCKED: the original ORIGINAL_CLERK_PUBLISHABLE_KEY/SECRET_KEY are confirmed invalid (401/key-format mismatch) and the user explicitly skipped correction. No new Clerk app/users were created and none should be, per instructions. This is reported as blocked, not passed.",
+    "Real browser microphone capture and audio playback for the voice assistant remain unverified/BLOCKED. Only the server-side transcription pipeline was proven, using the real backend/tests/fixtures/tscheck_speech_en.wav fixture against the live Groq Whisper endpoint — this is not proof of hardware/browser microphone capture.",
+    "Pre-existing browser checks from a prior demo-login architecture (cold-storage-booking-approval-and-manager-photos, collective-supply-multi-farmer-pool, db-free-landing-and-demo-entry, harvest-photo-and-offer-negotiation, room-join-roles-and-isolation) are stale now that /demo/login and the Demo adapter have been removed; they were not re-run this iteration and should be considered obsolete/candidates for cleanup rather than failures.",
+    "Observed transient dev-server instability during this session (brief 'DemoAccess' import errors and a 'Failed to load src/main.tsx' Vite overlay) coinciding with concurrent application edits in progress; both affected checks passed cleanly on immediate retry once the dev server stabilized — recorded as flaky, not application bugs."
+  ],
+  "retest_needed": true
+>>>>>>> Sanjay
+}

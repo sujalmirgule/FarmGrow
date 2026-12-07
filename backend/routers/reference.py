@@ -6,9 +6,9 @@ from lib.authz import require_role
 from lib.db import get_session
 from lib.helpers import ensure_crop, not_found, now_utc
 from lib.notify import audit
-from models.orm import Crop, CropReference, District, Market, MarketPrice, User
+from models.orm import Crop, CropReference, District, Market, User
 from models.schemas import (
-    CropOut, CropReferenceIn, CropReferenceOut, DistrictOut, MarketOut, PriceIn, PriceOut, ReferenceOut,
+    CropOut, CropReferenceIn, CropReferenceOut, DistrictOut, MarketOut, ReferenceOut,
 )
 
 router = APIRouter()
@@ -32,35 +32,6 @@ async def crop_guidance(crop_id: int, s: AsyncSession = Depends(get_session)):
         .order_by(CropReference.version.desc()).limit(1)
     )).scalar_one_or_none()
     return CropReferenceOut.model_validate(row) if row else None
-
-
-# ---------------------------------------------------------------- prices (public read, admin write)
-@router.get("/prices", response_model=list[PriceOut])
-async def prices(crop_id: int | None = None, market_id: int | None = None, s: AsyncSession = Depends(get_session)):
-    q = select(MarketPrice).order_by(MarketPrice.price_date.desc(), MarketPrice.last_updated_at.desc()).limit(200)
-    if crop_id:
-        q = q.where(MarketPrice.crop_id == crop_id)
-    if market_id:
-        q = q.where(MarketPrice.market_id == market_id)
-    return [PriceOut.model_validate(p) for p in (await s.execute(q)).scalars()]
-
-
-@router.post("/admin/prices", response_model=PriceOut)
-async def add_price(body: PriceIn, a: User = Depends(require_role("admin")), s: AsyncSession = Depends(get_session)):
-    await ensure_crop(s, body.crop_id)
-    if not await s.get(Market, body.market_id):
-        raise HTTPException(422, "Unknown market")
-    existing = (await s.execute(select(MarketPrice).where(
-        MarketPrice.crop_id == body.crop_id, MarketPrice.market_id == body.market_id,
-        MarketPrice.variety == body.variety, MarketPrice.price_date == body.price_date,
-        MarketPrice.source == "admin_entered"))).scalar_one_or_none()
-    p = existing or MarketPrice(source="admin_entered", **body.model_dump(exclude={"min_price", "max_price", "modal_price", "source_ref"}))
-    p.min_price, p.max_price, p.modal_price = body.min_price, body.max_price, body.modal_price
-    p.source_ref, p.entered_by, p.last_updated_at = body.source_ref, a.id, now_utc()
-    s.add(p)
-    audit(s, a.id, "price.upsert", "market_price", p.id or "new", crop_id=body.crop_id, market_id=body.market_id)
-    await s.commit()
-    return PriceOut.model_validate(p)
 
 
 # ---------------------------------------------------------------- crop reference (admin)

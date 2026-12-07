@@ -12,13 +12,27 @@ export interface Me {
   status: string;
   district_id: number | null;
   onboarded: boolean;
-  trader_verification: "pending" | "verified" | "rejected" | null;
+  trader_verification: "pending" | "verified" | "rejected" | "invalid" | "inactive" | "unable_to_verify" | null;
   trader_verification_note: string | null;
+  trader_gstin_format_valid: boolean | null;
+  trader_verification_provider: string | null;
+  trader_verification_checked_at: string | null;
+  trader_gstin: string | null;
   is_demo: boolean;
   details: Record<string, string | number | string[] | null>;
 }
 
-export interface DemoLogin { token: string; role: Role; full_name: string | null }
+export interface Runtime { mode: string; persistent_accounts: boolean; groq_configured: boolean; today: string; poll_seconds: number; notice: string }
+export interface Connection { id: string; buyer_id: string; buyer_name: string; requester_id: string; requester_name: string; recipient_id: string; message: string; status: string; created_at: string }
+export interface Review { id: string; transaction_id: string; author_id: string; author_name: string; subject_id: string; rating: number; comment: string; created_at: string }
+export interface BusinessInput { name:string;category:'Restaurant'|'Institutional buyer'|'Retail buyer'|'Wholesaler';location:string;description:string;crop_ids:number[];photos:string[] }
+export interface Buyer extends BusinessInput { id: string; owner_id: string; verification:string; average_rating: number | null; review_count: number; connection: Connection | null; reviews: Review[] }
+export interface BookingChange {start_date:string;end_date:string;qty_kg:number;note:string}
+export interface ThreadMessage {id:string;sender_id:string;sender_name:string;content:string;created_at:string}
+export interface ChatInput {message:string;language:'en'|'mr'|'hi'}
+export interface Transcript {text:string;language:string}
+export interface PhotosInput {photos:string[]}
+export interface ReferenceInput {crop_id:number;source_name:string;source_url:string;source_citation:string;maturity_indicators_en:string;maturity_indicators_mr?:string|null;storage_temp_c_min?:number|null;storage_temp_c_max?:number|null;storage_rh_min?:number|null;storage_rh_max?:number|null;storage_life_days_min?:number|null;storage_life_days_max?:number|null}
 export interface AssistantDraft {
   kind: "requirement" | "offer";
   payload: Record<string, string | number | boolean | null>;
@@ -48,10 +62,12 @@ export interface Reference { districts: District[]; markets: Market[]; crops: Cr
 export interface CropReference {
   id: string;
   crop_id: number;
+  variety: string | null;
   crop_duration_days_min: number | null;
   crop_duration_days_max: number | null;
   maturity_indicators_en: string | null;
   maturity_indicators_mr: string | null;
+  handling_notes: string | null;
   storage_temp_c_min: number | null;
   storage_temp_c_max: number | null;
   storage_rh_min: number | null;
@@ -61,9 +77,29 @@ export interface CropReference {
   source_name: string;
   source_url: string | null;
   source_citation: string;
+  reliability: string;
+  last_reviewed_at: string | null;
   status: "draft" | "verified" | "retired";
   version: number;
   verified_at: string | null;
+}
+
+export interface MaturityEstimate {
+  available: boolean; estimated_from: string | null; estimated_to: string | null; explanation: string;
+  source_name: string | null; source_url: string | null; source_citation: string | null;
+  reliability: string | null; last_reviewed_at: string | null;
+}
+
+export interface MediaAsset {
+  id: string;
+  entity_type: "declaration" | "listing" | "facility";
+  entity_id: string;
+  secure_url: string;
+  format: string;
+  bytes: number;
+  width: number | null;
+  height: number | null;
+  created_at: string;
 }
 
 export interface Declaration {
@@ -83,9 +119,11 @@ export interface Declaration {
   visible_to_buyers: boolean;
   is_demo: boolean;
   created_at: string;
+  images: MediaAsset[];
 }
 
 export interface Listing {
+  photos?: string[];
   id: string;
   farmer_id: string;
   farmer_name: string | null;
@@ -105,9 +143,12 @@ export interface Listing {
   status: string;
   is_demo: boolean;
   created_at: string;
+  images: MediaAsset[];
 }
 
 export interface Requirement {
+  price_min_per_qtl?: number | null;
+  price_max_per_qtl?: number | null;
   id: string;
   trader_id: string;
   trader_name: string | null;
@@ -147,6 +188,7 @@ export interface Match {
   score: number;
   breakdown: Record<string, number>;
   is_demo: boolean;
+  images: MediaAsset[];
 }
 
 export interface Revision {
@@ -178,6 +220,7 @@ export interface Offer {
   latest: Revision | null;
   revisions: Revision[];
   can_respond: boolean;
+  listing_images: MediaAsset[];
 }
 
 export interface Deal {
@@ -250,11 +293,20 @@ export interface Chamber {
 }
 
 export interface Facility {
+  photos?: string[];
+  supported_crop_ids?: number[];
   id: string;
   manager_id: string;
   manager_name: string | null;
   name: string;
   address: string;
+  state: string;
+  city: string;
+  village: string;
+  pincode: string;
+  latitude: number;
+  longitude: number;
+  google_maps_url: string;
   district_id: number;
   facility_type: string;
   contact_phone: string | null;
@@ -267,12 +319,19 @@ export interface Facility {
   created_at: string;
   capacity: Capacity | null;
   chambers: Chamber[];
+  images: MediaAsset[];
 }
 
 export interface Booking {
+  suggested_change?: BookingChange | null;
   id: string;
   facility_id: string;
   facility_name: string | null;
+  facility_address: string | null;
+  facility_contact_phone: string | null;
+  facility_latitude: number | null;
+  facility_longitude: number | null;
+  facility_google_maps_url: string | null;
   chamber_id: string;
   chamber_name: string | null;
   requester_id: string;
@@ -346,20 +405,6 @@ export interface ManagerDashboard {
   open_alerts: number;
 }
 
-export interface Price {
-  id: string;
-  crop_id: number;
-  market_id: number;
-  variety: string;
-  price_date: string;
-  min_price: number;
-  max_price: number;
-  modal_price: number;
-  source: "agmarknet" | "admin_entered" | "demo";
-  source_ref: string | null;
-  last_updated_at: string;
-}
-
 export interface AppNotification {
   id: string;
   type: string;
@@ -383,6 +428,9 @@ export interface AdminUser {
   business_name: string | null;
   gstin: string | null;
   apmc_license_no: string | null;
+  trader_gstin_format_valid: boolean | null;
+  trader_verification_provider: string | null;
+  trader_verification_checked_at: string | null;
 }
 
 export interface AdminOverview {

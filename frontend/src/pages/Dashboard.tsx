@@ -17,7 +17,7 @@ const QUICK: Record<string, { to: string; key: string }[]> = {
   farmer: [{ to: "/app/harvests", key: "nav.harvests" }, { to: "/app/requirements", key: "nav.requirements" }, { to: "/app/storage", key: "nav.storage" }],
   trader: [{ to: "/app/requirements", key: "req.new" }, { to: "/app/supply", key: "nav.supply" }, { to: "/app/offers", key: "nav.offers" }],
   storage_manager: [{ to: "/app/storage/bookings", key: "nav.bookings" }, { to: "/app/storage/inventory", key: "nav.inventory" }, { to: "/app/storage/facilities", key: "storage.newFacility" }],
-  admin: [{ to: "/app/admin/verifications", key: "nav.verifications" }, { to: "/app/admin/reference", key: "nav.reference" }, { to: "/app/prices", key: "prices.add" }],
+  admin: [{ to: "/app/admin/verifications", key: "nav.verifications" }, { to: "/app/admin/reference", key: "nav.reference" }],
 };
 
 function AdminDash() {
@@ -120,6 +120,9 @@ export default function Dashboard() {
       )}
       {role === "trader" && me.trader_verification === "rejected" && (
         <p data-testid="trader-rejected-banner" className="mb-5 rounded-lg border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-900">{t("dash.rejected", { note: me.trader_verification_note ?? "" })}</p>
+      )}
+      {role === "trader" && (me.trader_verification === "invalid" || me.trader_verification === "unable_to_verify") && (
+        <p data-testid="trader-gstin-status-banner" className="mb-5 rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">{me.trader_verification_note ?? "GSTIN verification could not be completed. FarmGrow has not marked this GSTIN as verified."}</p>
       )}
       {role === "admin" ? <AdminDash /> : (
         <div className="grid grid-cols-2 gap-4 lg:grid-cols-3">

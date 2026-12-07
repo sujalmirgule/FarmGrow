@@ -1,0 +1,54 @@
+{
+  "iteration": 10,
+  "mode": "retest",
+  "summary": "Retest of iteration_9's critical demo-auth backdoor finding. Confirmed fixed: backend/lib/authz.py no longer contains DEMO_SECRET/demo_token or any `Authorization: Demo` branch (grep clean), and frontend/src/lib/api.ts no longer reads fg_demo from localStorage or constructs a Demo header (grep clean). Rewrote the backend repro test file (it previously asserted the VULNERABLE behavior as its 'pass' condition) to assert the FIXED behavior instead: the exact forged-JWT and malformed `Authorization: Demo ...` repros from iteration_9 now both return the generic Clerk 'Not signed in' 401 with zero demo-specific error text, i.e. they fall through the ordinary bearer-auth failure path with no demo special-casing, no JWT decode with a derived secret, and no is_demo DB lookup. All 3 browser checks re-run clean on mobile viewport and the public preview ingress: /api/demo/login still 404, landing/sign-in/sign-up render with zero demo UI, and forged fg_demo localStorage still fails to enter the app.",
+  "passed": 5,
+  "failed": 0,
+  "bugs": [],
+  "action_items": [],
+  "retest_needed": false,
+  "checks": [
+    {
+      "criterion": "Server rejects the former Demo authorization scheme generically",
+      "name": "test_tscheck_server_demo_auth_header_removed.py",
+      "lane": "backend",
+      "status": "passed",
+      "evidence": "GET /api/me with 'Authorization: Demo not-a-real-jwt' -> 401 {\"detail\":\"Not signed in\"} (identical generic body to a junk Bearer header's failure path, no 'demo' substring anywhere in response). GET /api/me with a JWT forged using the old derivable secret (WEBHOOK_CRON_SECRET+':demo') under the 'Demo ' scheme -> 401 {\"detail\":\"Not signed in\"} (never reaches any jwt.decode call since the scheme isn't 'bearer '). Same forged token re-sent as 'Bearer <token>' -> 401 {\"detail\":\"Invalid or expired session\"} (fails Clerk's RS256/JWKS verification). 3/3 tests passed."
+    },
+    {
+      "criterion": "Removed demo endpoints and public launchers remain absent (API)",
+      "name": "test_tscheck_demo_mode_removed.py",
+      "lane": "backend",
+      "status": "passed",
+      "evidence": "POST /api/demo/login -> 404 for all 4 former roles (re-run, unchanged from iteration_9). 3/3 tests passed."
+    },
+    {
+      "criterion": "Client never constructs a Demo authorization header",
+      "name": "directions-are-keyless-and-app-gate-has-no-demo-bypass",
+      "lane": "browser",
+      "status": "passed",
+      "evidence": "Re-run (mobile 390x844, named re-run, no script change): /app with no session redirects to /sign-in; forging localStorage fg_demo={token:'stale-pre-cleanup-token'} and reloading /app still shows zero [data-testid=sidebar-user-name] elements (no dashboard rendered, no Demo header could get the app past the gate). Cross-checked against source: frontend/src/lib/api.ts authHeaders() grep-clean of 'fg_demo' and 'Demo ${' - only Clerk bearer or no-auth headers are ever constructed."
+    },
+    {
+      "criterion": "Removed demo endpoints and public launchers remain absent (landing)",
+      "name": "landing-no-demo-entry-points",
+      "lane": "browser",
+      "status": "passed",
+      "evidence": "Re-run on public preview ingress (mobile, named re-run): zero [data-testid*=demo] elements / demo-labelled text anywhere on landing incl. roles section; real nav-register-button and hero-cta-register render instead."
+    },
+    {
+      "criterion": "Removed demo endpoints and public launchers remain absent (sign-in/sign-up)",
+      "name": "public-auth-routes-load-without-errors",
+      "lane": "browser",
+      "status": "passed",
+      "evidence": "Re-run on public preview ingress (named re-run): /sign-in renders Clerk sign-in-page with zero demo elements, /sign-up renders Clerk sign-up-page with zero demo elements, landing hero still renders on navigating back. No console/page errors beyond known Clerk-dev-mode/ResizeObserver noise."
+    }
+  ],
+  "fixture_hygiene": "No DB rows created, modified or deleted this iteration. Backend test file sends GET /api/me with forged/garbage Authorization headers against a DB that already has 0 user rows (read-only). Rewrote 1 existing backend test file (assertions only, same filename/scope - it now asserts the fixed behavior instead of documenting the vulnerability) and re-ran 1 unchanged backend test file plus 3 existing browser checks by name only (no script changes).",
+  "total_criteria_in_matrix": 3,
+  "total_check_artifacts": 5,
+  "code_verification": {
+    "backend/lib/authz.py": "grep clean of DEMO_SECRET, demo_token, 'Authorization: Demo' - file reviewed in full, current_member() now only calls require_user(request) (Clerk-only).",
+    "frontend/src/lib/api.ts": "grep clean of fg_demo and 'Demo ${' - authHeaders() now only calls the registered Clerk tokenGetter and returns a Bearer header or {}."
+  }
+}

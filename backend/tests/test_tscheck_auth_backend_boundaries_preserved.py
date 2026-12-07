@@ -31,8 +31,9 @@ def test_api_health_is_200(client):
 
 
 def test_clerk_publishable_key_configured_and_enabled():
-    env = _load_backend_env()
-    key = env.get("CLERK_PUBLISHABLE_KEY", "")
-    secret = env.get("CLERK_SECRET_KEY", "")
-    assert key.startswith("pk_"), f"Clerk publishable key missing/invalid: {key[:10]!r}"
-    assert secret.startswith("sk_"), f"Clerk secret key missing/invalid: {secret[:10]!r}"
+    # Original Clerk keys are supplied as process env vars (ORIGINAL_CLERK_*),
+    # not committed to backend/.env — see clerk_auth.py. Never print the values.
+    key = os.environ.get("ORIGINAL_CLERK_PUBLISHABLE_KEY") or os.environ.get("CLERK_PUBLISHABLE_KEY", "")
+    secret = os.environ.get("ORIGINAL_CLERK_SECRET_KEY") or os.environ.get("CLERK_SECRET_KEY", "")
+    assert key.startswith("pk_"), "Clerk publishable key missing/invalid (prefix check only)"
+    assert secret.startswith("sk_"), "Clerk secret key missing/invalid (prefix check only)"

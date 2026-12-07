@@ -5,9 +5,9 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from lib.authz import current_member
-from routers.demo import guard_demo
 from lib.db import get_session
 from lib.helpers import crop_name, names_for, not_found, now_utc
+from lib.media import media_for
 from lib.notify import audit, flush_email_queue, notify
 from models.orm import BuyerRequirement, Deal, HarvestListing, Offer, OfferRevision, TraderProfile, User
 from models.schemas import CounterIn, DealOut, OfferIn, OfferOut, RevisionOut
@@ -34,6 +34,7 @@ async def offer_out(s: AsyncSession, o: Offer, me: User, full: bool = True) -> O
     out.revisions = [RevisionOut.model_validate(r) for r in revs] if full else []
     out.latest = RevisionOut.model_validate(revs[-1]) if revs else None
     out.can_respond = o.status in OPEN and o.last_actor_id != me.id
+    out.listing_images = await media_for(s, "listing", o.listing_id)
     return out
 
 
@@ -54,7 +55,8 @@ async def create_offer(body: OfferIn, bg: BackgroundTasks, m: User = Depends(cur
     x = await s.get(HarvestListing, body.listing_id)
     if not x or x.status != "active":
         raise HTTPException(422, "Listing is not available")
-    guard_demo(m, x.is_demo)
+    if x.is_demo:
+        raise HTTPException(404, "Listing not found")
     req = None
     if body.requirement_id:
         req = await s.get(BuyerRequirement, body.requirement_id)

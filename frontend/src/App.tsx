@@ -13,9 +13,10 @@ import { Deals, OfferDetail, Offers } from "@/pages/Offers";
 import { PoolDetail, Pools } from "@/pages/Pools";
 import Storage from "@/pages/Storage";
 import { ManagerBookings, ManagerFacilities, ManagerInventory } from "@/pages/Manager";
-import { Notifications, Prices, ReferenceAdmin, Users, Verifications } from "@/pages/Misc";
+import { Notifications, ReferenceAdmin, Users, Verifications } from "@/pages/Misc";
 import { Assistant, Profile, SellVsStore } from "@/pages/Extras";
 import type { Role } from "@/types/api";
+import Connections from "@/pages/Connections";
 
 function Only({ roles, children }: { roles: Role[]; children: React.ReactNode }) {
   const role = useRole();
@@ -43,12 +44,12 @@ export default function App() {
           <Route path="sell-vs-store" element={<Only roles={["farmer"]}><SellVsStore /></Only>} />
           <Route path="assistant" element={<Only roles={["farmer", "trader", "storage_manager"]}><Assistant /></Only>} />
           <Route path="profile" element={<Profile />} />
+          <Route path="buyers" element={<Connections />} />
           <Route path="pools/:id" element={<Only roles={["farmer", "trader", "admin"]}><PoolDetail /></Only>} />
           <Route path="storage" element={<Only roles={["farmer", "trader"]}><Storage /></Only>} />
           <Route path="storage/facilities" element={<Only roles={["storage_manager"]}><ManagerFacilities /></Only>} />
           <Route path="storage/bookings" element={<Only roles={["storage_manager"]}><ManagerBookings /></Only>} />
           <Route path="storage/inventory" element={<Only roles={["storage_manager"]}><ManagerInventory /></Only>} />
-          <Route path="prices" element={<Prices />} />
           <Route path="notifications" element={<Notifications />} />
           <Route path="admin/verifications" element={<Only roles={["admin"]}><Verifications /></Only>} />
           <Route path="admin/users" element={<Only roles={["admin"]}><Users /></Only>} />

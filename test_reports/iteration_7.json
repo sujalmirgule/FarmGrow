@@ -1,0 +1,144 @@
+{
+  "iteration": 7,
+  "mode": "generate",
+  "summary": "Phase 7 release audit across all 8 acceptance-matrix criteria. 47/51 backend tests pass (1 new file added: collective-pool state integrity), 17/17 browser checks pass on rerun. 2 backend tests are BLOCKED by external Groq daily token-quota exhaustion (not an app defect - a live direct API call succeeded and two live assistant browser checks completed normally once quota recovered). 1 browser check was flaky once against the public preview ingress (429 on asset load) and passed clean on rerun.",
+  "passed": 13,
+  "failed": 0,
+  "bugs": [],
+  "action_items": [
+    {
+      "type": "blocked",
+      "severity": "medium",
+      "description": "GROQ_API_KEY's shared daily token budget (200,000 TPD on the on_demand free tier) is at/near exhaustion from cumulative testing today, causing routers/assistant.py to surface its graceful 'assistant is unavailable' fallback (not a crash) for tests/test_tscheck_assistant_grounded_responses.py and tests/test_tscheck_assistant_safe_draft_action.py. Confirmed via backend.err.log: groq.RateLimitError 429 'tokens per day (TPD): Limit 200000, Used ~197k-198k'. A direct minimal Groq call (model openai/gpt-oss-20b) succeeded once quota partially recovered, and the browser checks assistant-farmer-grounded-response-persists and assistant-marathi-text-response both completed live, non-mocked English and Marathi assistant answers end-to-end and persisted them - so the integration itself is proven working; only the two backend-only tests hit the quota wall at the moment they ran. This is an account-tier limitation, not an application bug. Re-run tests/test_tscheck_assistant_grounded_responses.py and tests/test_tscheck_assistant_safe_draft_action.py once the daily quota resets."
+    },
+    {
+      "type": "note",
+      "severity": "low",
+      "description": "Hindi assistant support: not tested and not claimed. Briefing confirms Hindi has not been configured or promised; only English and Marathi were exercised (both passed live), consistent with spec_deviations."
+    },
+    {
+      "type": "note",
+      "severity": "low",
+      "description": "Voice/microphone/TTS/stop-speaking controls: confirmed absent by design (assistant-no-voice-integration-detected: no mic button, no voice-related network calls; voice-ai-simulation-labelled-and-interactive confirms the landing-page 'voice AI' marketing demo is a clearly labelled, self-contained simulation separate from the real in-app text assistant). Matches spec_deviations - not a bug."
+    },
+    {
+      "type": "note",
+      "severity": "low",
+      "description": "Real Clerk registration/login/invalid-password/logout with non-demo credentials could not be exercised - none exist (per briefing and /app/memory/test_credentials.md, which is empty). Public sign-in/sign-up routes were confirmed to render (landing-nav-and-auth-routes) and demo-shortcut entry plus role-based route rejection were exercised instead, per the briefing's own scoping of this limitation."
+    },
+    {
+      "type": "note",
+      "severity": "low",
+      "description": "GST provider-verified/inactive states remain untestable without an authorized GSP/ASP (none configured) - confirmed no GST provider env vars exist and no outbound registry calls are made (test_tscheck_no_external_gst_provider_called.py). Checksum, pending, invalid, unable_to_verify and the legacy manual-exception disclosure are all covered and persist honestly."
+    },
+    {
+      "type": "flaky",
+      "severity": "low",
+      "description": "landing-market-price-reference-displays failed once against the public preview ingress URL with 'Failed to load: .../src/main.tsx' plus 28 console 429s (ingress-level throttling on the Vite dev asset bundle under the preview proxy, unrelated to app code) and passed cleanly on immediate rerun with the market-price reference section rendering as expected. No code changes made; recorded as flaky per the flaky-classification rule (passed on rerun)."
+    }
+  ],
+  "retest_needed": true,
+  "checks": [
+    {
+      "criterion": "Authentication, routing and demos are safe",
+      "name": "demo-shortcut-farmer-enters-app, demo-shortcut-trader-enters-app, demo-shortcut-storage-enters-app, demo-farmer-cannot-access-manager-route, landing-nav-and-auth-routes",
+      "lane": "browser",
+      "status": "passed",
+      "evidence": "All 3 role demo shortcuts reach their labelled dashboards (farmer/trader/storage app views with demo badges visible). Farmer attempting /app/manager/* is redirected/blocked (farmer-dashboard-ok + farmer-blocked-from-manager screenshots). /sign-in and /register render from the landing nav without requiring auth."
+    },
+    {
+      "criterion": "Farmer-to-trader lifecycle persists across accounts",
+      "name": "test_tscheck_farmer_offer_on_requirement.py, test_tscheck_offer_negotiation_and_visibility.py, test_tscheck_maturity_estimate_deterministic.py, test_tscheck_estimator_and_reference_transparency.py",
+      "lane": "backend",
+      "status": "passed",
+      "evidence": "Farmer creates listing+offer on an open requirement (200), offer visible to both farmer and trader sessions (GET /offers both sides). Counter -> current_revision=2, status='countered'; trader accept -> status='accepted'. Deterministic cited maturity estimate for seeded Onion/Bhima Super (available=true, source_name+citation+reviewed date stable across 2 calls); unsupported variety returns available=false with explanation, never invented dates."
+    },
+    {
+      "criterion": "Farmer-to-trader lifecycle persists across accounts (UI)",
+      "name": "harvest-declaration-shows-maturity-estimate",
+      "lane": "browser",
+      "status": "passed",
+      "evidence": "Fixed a stale position-based selector in this check's own script (was filling text into the numeric qty input after a form-layout change) by switching to data-testid locators (decl-variety-input, decl-qty-input, etc). Declaring Onion/Bhima Super with a sowing date now shows the sourced/verified estimate text in the dialog without submitting."
+    },
+    {
+      "criterion": "Collective supply state integrity holds",
+      "name": "test_tscheck_collective_pool_state_integrity.py (new)",
+      "lane": "backend",
+      "status": "passed",
+      "evidence": "New tscheck- bulk requirement (allow_collective=True) creates a pool. Farmer interest of 300kg -> interested_qty_kg=300, committed=0 on both farmer and trader views of the same pool. Trader invite + farmer commit (backed by a real active listing) moves it to committed_qty_kg=300/interested=0 on BOTH accounts' views; the listing's own committed_qty_kg also reflects 300. Withdraw returns committed_qty_kg to 0. A second test confirms interest below min_contribution_kg is rejected 422. Fixtures closed/withdrawn in teardown; verified as 'closed' (not left open) after the run."
+    },
+    {
+      "criterion": "Storage lifecycle and capacity rules hold",
+      "name": "test_tscheck_cold_storage_booking_workflow.py, test_tscheck_role_isolation_manager_bookings.py, test_tscheck_scheduled_alerts_simulation.py",
+      "lane": "backend",
+      "status": "passed",
+      "evidence": "Booking -> manager approve -> intake creates an active lot; only approved/active reservations count toward chamber capacity; a manager cannot see/act on another manager's facility bookings (role isolation); scheduler simulation (POST /admin/jobs/test-daily) produces storage-window/condition alerts that persist to GET /manager/alerts and /notifications."
+    },
+    {
+      "criterion": "Cloudinary media lifecycle and authorization hold",
+      "name": "test_tscheck_media_cloudinary_lifecycle.py, test_tscheck_media_role_scoped.py",
+      "lane": "backend",
+      "status": "passed",
+      "evidence": "Real signed temporary Cloudinary upload + metadata persisted, then deleted in teardown (no leftover test assets/provider secrets exposed in responses); invalid file type rejected; media listing is role-scoped (owner/authorized cross-role visibility only)."
+    },
+    {
+      "criterion": "Cloudinary media lifecycle and authorization hold (UI)",
+      "name": "farmer-listing-image-upload-succeeds-and-projects",
+      "lane": "browser",
+      "status": "passed",
+      "evidence": "Invalid file type shows an inline rejection error; a valid image uploads and appears on the farmer's own listing and is visible identically from a trader session browsing the same listing."
+    },
+    {
+      "criterion": "Assistant is grounded and voice scope is honest",
+      "name": "test_tscheck_assistant_authorization_boundaries.py",
+      "lane": "backend",
+      "status": "passed",
+      "evidence": "Role-scoped tool access confirmed: farmer cannot invoke manager-only tool, each role's system/tool list stays scoped to its own authorized data."
+    },
+    {
+      "criterion": "Assistant is grounded and voice scope is honest",
+      "name": "test_tscheck_assistant_grounded_responses.py, test_tscheck_assistant_safe_draft_action.py",
+      "lane": "backend",
+      "status": "blocked",
+      "evidence": "groq.RateLimitError 429 'tokens per day (TPD): Limit 200000, Used ~197k-198k' from backend.err.log on all 3 role questions + the safe-draft prompt. External Groq account quota exhaustion, not an app error - the backend's try/except correctly degrades to a user-facing 'assistant unavailable' SSE event rather than crashing. See action_items for live-success evidence captured via direct API call and via the two live browser checks below."
+    },
+    {
+      "criterion": "Assistant is grounded and voice scope is honest (UI)",
+      "name": "assistant-farmer-grounded-response-persists, assistant-marathi-text-response, assistant-no-voice-integration-detected, voice-ai-simulation-labelled-and-interactive, assistant-floating-control-presence-and-roles",
+      "lane": "browser",
+      "status": "passed",
+      "evidence": "Live English question completes and the answer persists after reopening the panel. Live Marathi question gets a Marathi answer. No mic button and no voice-related network calls in the real assistant panel. The landing-page 'voice AI' section is a clearly separate, labelled, self-contained simulation. Floating assistant control present for farmer/trader/storage_manager, absent for admin."
+    },
+    {
+      "criterion": "GST verification states are honest",
+      "name": "test_tscheck_gstin_checksum_validation.py, test_tscheck_gstin_verification_persisted.py, test_tscheck_gstin_retry_rate_limited.py, test_tscheck_gstin_correction_resets_pending.py, test_tscheck_gstin_endpoints_authz.py, test_tscheck_legacy_trader_not_mislabeled.py, test_tscheck_trader_verification_gates_posting.py, test_tscheck_no_external_gst_provider_called.py",
+      "lane": "backend",
+      "status": "passed",
+      "evidence": "Valid checksum -> pending; malformed/wrong-checksum -> invalid; retry with no provider -> 429 rate-limited then unable_to_verify/not_configured (never auto 'verified'); correction resets invalid->pending; auth/role boundaries enforced (401/403 as appropriate); legacy demo trader shows verified with provider=null (manual exception, not API); posting gates respect verification status; no GST*PROVIDER* env vars and no outbound registry round-trip timing."
+    },
+    {
+      "criterion": "GST verification states are honest (UI)",
+      "name": "trader-profile-shows-legacy-exception-disclosure",
+      "lane": "browser",
+      "status": "passed",
+      "evidence": "Demo trader profile shows 'Verified' badge with the disclosure note 'Verified through an administrative exception; no GST provider result is recorded.' - no false pending/provider claim."
+    },
+    {
+      "criterion": "Technical and isolation checks are clear",
+      "name": "test_tscheck_demo_apis_recovered.py",
+      "lane": "backend",
+      "status": "passed",
+      "evidence": "Demo-vs-real data isolation enforced at the API layer (same_world checks on requirements/listings); demo endpoints recover/function as expected without leaking across is_demo boundaries."
+    },
+    {
+      "criterion": "Technical and isolation checks are clear (UI)",
+      "name": "landing-mobile-responsive, landing-page-sections-render, landing-market-price-reference-displays",
+      "lane": "browser",
+      "status": "flaky",
+      "evidence": "Mobile viewport hero renders correctly; all landing sections render on scroll. Market-price reference section failed once against the public preview URL ingress (429s on /src/main.tsx asset load, unrelated to app code) and passed cleanly on immediate rerun."
+    }
+  ],
+  "fixture_hygiene": "New fixture rows (tscheck-pool-integrity requirement+pool+contribution+listing) created and torn down (listing withdrawn, requirement closed) by test_tscheck_collective_pool_state_integrity.py; verified as 'closed' status post-run, not left 'open'. No seeded demo rows (demo_trader_1, demo_farmer_1, etc.) were modified - only new child rows owned by the seeded trader account were created and cleaned up, consistent with the precedent set in prior iterations. No Cloudinary test assets left behind (deleted in test teardown per test_tscheck_media_cloudinary_lifecycle.py). Backup script artifact from the harvest-declaration selector fix was removed from .emergent/scripts/checks/.",
+  "total_criteria_in_matrix": 8,
+  "total_check_artifacts": 15
+}

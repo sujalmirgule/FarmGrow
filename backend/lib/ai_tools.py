@@ -3,7 +3,7 @@
 Security model:
 - Each role gets its own tool list; the model cannot even see tools for other roles.
 - Every data tool calls FarmGrow's own REST API in-process with the *caller's* Authorization header, so the
-  same role checks, ownership filters and demo/real isolation as the UI apply. No tool queries other users' data directly.
+  same role checks and ownership filters as the UI apply. No tool queries other users' data directly.
 - Tools are read-only. Draft tools only VALIDATE a proposed requirement/offer and return it for the user to confirm
   in the UI; the actual write happens only when the user presses Confirm (normal POST endpoint).
 - Calculations (sell vs store, supply coverage, review dates) are done here deterministically, never by the model.
@@ -22,8 +22,9 @@ from lib.calc import sell_vs_store
 from models.schemas import OfferIn, RequirementIn, SellStoreIn
 
 INSPECTION_EVERY_DAYS = 7  # same interval the daily job uses for inspection_due alerts
-MAX_ITEMS = 25
-MAX_CHARS = 14000
+# Keeps sequential tool rounds comfortably below Groq's current 8k TPM tier once prompt, history and output are included.
+MAX_ITEMS = 12
+MAX_CHARS = 3500
 UUID = re.compile(r"^[0-9a-fA-F-]{8,40}$")
 
 
@@ -122,11 +123,6 @@ async def t_crop_reference(ctx, crop_id: int, **_):
                 "instruction": "No verified agricultural reference exists for this crop. Do not state durations, temperatures or storage life; suggest a local KVK / agriculture officer."}
     return {"status": "verified_reference", **g,
             "note": "Values come from the cited verified source. Storage life is a range that depends on condition at intake and storage conditions; it is not an expiry date."}
-
-
-async def t_prices(ctx, crop_id: int | None = None, **_):
-    items = await api(ctx, "GET", "/prices", {"crop_id": _int(crop_id, "crop_id")})
-    return {**_cap(items, 12), "rule": "Quote prices only with their source, market, price date and demo label. No forecasting."}
 
 
 async def t_storage_facilities(ctx, district_id: int | None = None, start: str | None = None, end: str | None = None,
@@ -426,7 +422,6 @@ TOOLS: list[Tool] = [
     ("get_offer_details", "Full negotiation history of one offer.", _p({"offer_id": {"type": "string"}}, ["offer_id"]), t_offer, (F, T)),
     ("get_my_deals", "Agreed orders/deals with delivery dates.", _p({}), t_deals, (F, T)),
     ("get_crop_reference", "VERIFIED agronomic reference for a crop: crop duration, maturity indicators, storage temperature/humidity, storage life range, source.", _p({"crop_id": CROP}, ["crop_id"]), t_crop_reference, (F, T, M)),
-    ("get_market_prices", "Source-labelled market prices (Agmarknet/admin-entered/demo).", _p({"crop_id": CROP}), t_prices, (F, T)),
     ("find_storage_facilities", "Approved cold-storage facilities with available capacity for dates.", _p({"district_id": DIST, "start": DATE, "end": DATE, "min_available_kg": {"type": "number"}}), t_storage_facilities, (F, T)),
     ("get_my_storage", "The user's own storage booking requests and produce in storage.", _p({}), t_my_storage, (F, T)),
     ("calculate_sell_vs_store", "Deterministic sell-now vs store-and-sell-later estimate. All inputs must come from the user or their records.", SELLSTORE, t_sell_vs_store, (F,)),

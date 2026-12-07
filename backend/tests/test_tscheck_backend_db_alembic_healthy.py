@@ -20,11 +20,11 @@ def test_api_root_health():
 
 
 def test_postgres_reachable_via_db_backed_endpoint(client):
-    # /api/prices is a real DB read (market_prices table) - a 200 here proves Postgres
+    # /api/reference is a real DB read - a 200 here proves Postgres
     # is reachable and queryable through the running app, not just that uvicorn is up.
-    r = client.get("/prices")
+    r = client.get("/reference")
     assert r.status_code == 200, f"DB-backed endpoint failed: {r.status_code} {r.text[:200]}"
-    assert isinstance(r.json(), list)
+    assert isinstance(r.json().get("crops"), list)
 
 
 def test_alembic_current_matches_head():

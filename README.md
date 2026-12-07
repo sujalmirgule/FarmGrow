@@ -1,4 +1,42 @@
-# farm-ts
+# FarmGrow
+
+## Run locally with Clerk
+
+Check out [`meet`](https://github.com/sujalmirgule/FarmGrow/tree/meet) and install Python 3.13, Node.js 22.12 or newer, and PostgreSQL. Create an empty local PostgreSQL database named `farmgrow` and use a database account that can create tables in it.
+
+### Configure the backend
+
+If `backend/.env` is missing, copy [`backend/.env.example`](backend/.env.example) to `backend/.env`. Set `DATABASE_URL` to your local PostgreSQL connection string.
+
+For a shared development account pool, use the development key pair from the team's Clerk application. The Clerk workspace owner can grant dashboard access to teammates who need to run FarmGrow. For an isolated account pool, create a Clerk development application and enable email sign-up, email sign-in, and passwords. [Clerk workspace access](https://clerk.com/docs/guides/dashboard/overview) · [Clerk email and password setup](https://clerk.com/docs/guides/development/custom-flows/authentication/email-password)
+
+In the Clerk Dashboard, select the **Development** instance and open **API keys**. Set `CLERK_PUBLISHABLE_KEY` and `CLERK_SECRET_KEY` in `backend/.env` using the `pk_test_` and `sk_test_` values from that same instance. Keep the development secret in that git-ignored file. [Clerk environment variables](https://clerk.com/docs/guides/development/clerk-environment-variables)
+
+From the repository root, run `python -m venv .venv`. Activate it with `source .venv/bin/activate` in Bash or `.\.venv\Scripts\Activate.ps1` in PowerShell. Then run these commands in the same shell.
+
+```bash
+cd backend
+python -m pip install --extra-index-url https://d33sy5i8bnduwe.cloudfront.net/simple/ -r requirements.txt
+python -m alembic upgrade head
+python seed.py --reference-only
+python -m uvicorn server:app --host 127.0.0.1 --port 8001
+```
+
+### Start the frontend
+
+From the repository root in a second terminal, run the following.
+
+```bash
+cd frontend
+npx --yes yarn@1.22.22 install --frozen-lockfile
+npm run dev -- --host 127.0.0.1 --strictPort
+```
+
+Open [registration](http://localhost:3000/sign-up) or [sign-in](http://localhost:3000/sign-in). Complete the FarmGrow profile on first use of each local database. Clerk stores the login account, and each local PostgreSQL database stores its own FarmGrow profiles and data.
+
+If the app says sign-in is unavailable, check that the [Clerk configuration endpoint](http://localhost:3000/api/clerk/config) reports `enabled: true`. Restart the backend after editing `backend/.env`. If the district list is empty during onboarding, run `python seed.py --reference-only` from `backend`.
+
+## Original Emergent starter notes
 
 Minimal split backend/frontend starter: **FastAPI + MongoDB** behind a
 **Vite + React 19 + TypeScript** frontend, joined by a small typed fetch layer
@@ -14,21 +52,11 @@ farm-ts/
   tests/     Playwright e2e workspace (pre-scaffolded)
 ```
 
-## Running
-
-Two separate processes, managed by supervisor in the pod (see "Pod conventions"
-below); to run them by hand from two terminals instead:
-
-```bash
-cd backend && uvicorn server:app --host 0.0.0.0 --port 8001 --reload   # http://localhost:8001
-cd frontend && yarn dev                                                # http://localhost:3000
-```
-
 ## The `/api` proxy convention
 
 Every backend route lives under `/api` (the backend mounts one
 `APIRouter(prefix="/api")`), and the frontend dev server
-(`frontend/vite.config.ts`) proxies `/api/*` to `http://localhost:8001`. So
+(`frontend/vite.config.ts`) proxies `/api/*` to `http://127.0.0.1:8001`. So
 frontend code always calls a **relative** path — `apiGet("/status")` →
 `/api/status` — and never an absolute backend URL. The same code works in dev
 (via the Vite proxy) and in production (once both are served behind a single

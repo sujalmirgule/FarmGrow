@@ -3,6 +3,8 @@ are set: /api/clerk/config for the frontend or app, the /api/__clerk production 
 (zero DNS per app), and the require_user dependency for protected routes."""
 
 import os
+import base64
+import re
 from functools import lru_cache
 
 import jwt
@@ -32,11 +34,25 @@ _http.mount("https://", HTTPAdapter(pool_maxsize=40, max_retries=_retry))  # mat
 
 
 def _publishable_key() -> str:
-    return os.environ.get("CLERK_PUBLISHABLE_KEY", "")
+    return os.environ.get("ORIGINAL_CLERK_PUBLISHABLE_KEY") or os.environ.get("CLERK_PUBLISHABLE_KEY", "")
 
 
 def _secret_key() -> str:
-    return os.environ.get("CLERK_SECRET_KEY", "")
+    return os.environ.get("ORIGINAL_CLERK_SECRET_KEY") or os.environ.get("CLERK_SECRET_KEY", "")
+
+
+def _issuer() -> str:
+    try:
+        encoded = _publishable_key().split("_", 2)[2]
+        host = base64.b64decode(encoded + "=" * (-len(encoded) % 4), validate=True).decode().rstrip("$")
+        return "https://" + host if re.fullmatch(r"[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}", host) else ""
+    except (ValueError, IndexError, UnicodeDecodeError):
+        return ""
+
+
+def configured() -> bool:
+    pk, sk = _publishable_key(), _secret_key()
+    return bool(_issuer() and ((pk.startswith("pk_test_") and sk.startswith("sk_test_")) or (pk.startswith("pk_live_") and sk.startswith("sk_live_"))))
 
 
 def _is_production() -> bool:
@@ -56,9 +72,9 @@ def clerk_config():
     """What the frontend or app needs to start Clerk (the publishable key is public)."""
     key = _publishable_key()
     return {
-        "enabled": bool(key and _secret_key()),
-        "publishable_key": key,
-        "proxy_url": PROXY_PATH if _is_production() else "",
+        "enabled": configured(),
+        "publishable_key": key if configured() else "",
+        "proxy_url": PROXY_PATH if _is_production() and not os.environ.get("ORIGINAL_CLERK_PUBLISHABLE_KEY") else "",
     }
 
 
@@ -113,7 +129,7 @@ def verify_session_token(token: str) -> dict:
     """Return the verified claims of a Clerk session token, or raise 401."""
     try:
         key = _jwks_client(_secret_key()).get_signing_key_from_jwt(token).key
-        return jwt.decode(token, key=key, algorithms=["RS256"], leeway=5)
+        return jwt.decode(token, key=key, algorithms=["RS256"], issuer=_issuer(), options={"require": ["sub", "iss", "exp", "iat"]}, leeway=5)
     except jwt.PyJWTError:
         raise HTTPException(status_code=401, detail="Invalid or expired session")
 
@@ -121,11 +137,14 @@ def verify_session_token(token: str) -> dict:
 def require_user(request: Request) -> dict:
     """FastAPI dependency: the signed-in user from `Authorization: Bearer`
     (frontend or app getToken()) or Clerk's `__session` cookie; user["user_id"] is stable."""
-    if not _secret_key():
-        raise HTTPException(status_code=503, detail="Clerk is not configured")
     auth = request.headers.get("authorization", "")
     token = auth[7:] if auth.lower().startswith("bearer ") else request.cookies.get("__session", "")
     if not token:
         raise HTTPException(status_code=401, detail="Not signed in")
+    if not configured():
+        raise HTTPException(status_code=503, detail="Original sign-in configuration is unavailable. Contact the application owner.")
     claims = verify_session_token(token)
+    origins = {o.strip().rstrip('/') for o in os.environ.get('CORS_ORIGINS', '').split(',') if o.strip() and o.strip() != '*'}
+    if origins and claims.get('azp') and claims['azp'].rstrip('/') not in origins:
+        raise HTTPException(401, 'Session origin is not allowed')
     return {"user_id": claims["sub"], "session_id": claims.get("sid"), "claims": claims}

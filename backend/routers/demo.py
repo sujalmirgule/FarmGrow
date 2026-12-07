@@ -1,4 +1,8 @@
-"""Route-free compatibility predicates after demo removal."""
+"""Compatibility access helpers after demo-mode removal.
+
+No routes, credentials, tokens or demo records remain. Existing workflow query code
+uses these helpers while historical `is_demo` columns are retained for migrations.
+"""
 from sqlalchemy import true
 
 

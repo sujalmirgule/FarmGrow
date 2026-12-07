@@ -1,0 +1,79 @@
+{
+  "iteration": 9,
+  "mode": "retest",
+  "summary": "Retest of the 3-criterion demo-cleanup follow-up audit. Public-page and client-UI-gate criteria hold up under a forged-localStorage attempt (existing browser checks re-run clean). However, a NEW backend test proves criterion 2 ('No server demo authentication remains') is FALSE: backend/lib/authz.py still contains a live `Authorization: Demo <jwt>` verification branch and an unused demo_token() minting helper, both still wired into current_member() on every request. A token forged locally with the derivable secret (WEBHOOK_CRON_SECRET + ':demo', WEBHOOK_CRON_SECRET being a plain value in backend/.env) passes JWT signature+expiry verification on the live server and only fails at the final is_demo-user DB lookup (0 such users exist today) - i.e. the issuance endpoint (/demo/login) is gone but the acceptance/verification backdoor is not. Separately, frontend/src/lib/api.ts (not AppShell) still reads a `fg_demo` localStorage key and swaps in `Authorization: Demo <token>` headers on every API call - dead without a validly-signed token, but it is still live client-side demo-bypass code, contradicting the literal 'no client-side demo bypass remains' wording even though AppShell itself is clean.",
+  "passed": 3,
+  "failed": 1,
+  "bugs": [
+    {
+      "criterion": "No server demo authentication remains",
+      "severity": "critical",
+      "description": "backend/lib/authz.py current_member() still special-cases `Authorization: Demo <jwt>` headers (jwt.decode against DEMO_SECRET = WEBHOOK_CRON_SECRET + ':demo') and the unused demo_token() helper that minted such JWTs is still present. WEBHOOK_CRON_SECRET is a plaintext value in backend/.env, so the derived DEMO_SECRET is fully recoverable by anyone who can read server config (no brute force). Live evidence: GET /api/me with a token forged in this test run using that derived secret returns 401 'Demo session invalid' (DB-lookup miss) rather than 401 'Demo session expired' (signature failure) - proving the forged signature was ACCEPTED by the server and the only remaining barrier is 'no is_demo=true row currently exists'. The public issuance route (/demo/login) is correctly 404, but the acceptance path is still fully wired and would authenticate instantly as any user with is_demo=True the moment one exists again (future migration rollback, manual flip, or restored backup row).",
+      "evidence": "pytest tests/test_tscheck_server_demo_auth_header_removed.py: test_garbage_demo_header_is_specially_parsed_not_generic_401 PASSED (demo-path 401 body='Demo session expired' vs generic bearer-path 401 body='Invalid or expired session' - distinct code paths); test_locally_forged_demo_token_passes_signature_and_exp_verification PASSED (forged JWT -> HTTP 401 body='Demo session invalid', i.e. cleared signature/exp check, only DB lookup failed). Raw curl cross-check: `curl /api/me -H 'Authorization: Demo <forged-jwt-signed-with-.env-WEBHOOK_CRON_SECRET+:demo>'` -> `{\"detail\":\"Demo session invalid\"}`."
+    },
+    {
+      "criterion": "No client-side demo bypass remains",
+      "severity": "medium",
+      "description": "frontend/src/lib/api.ts authHeaders() (used by every fetch/apiStream call app-wide, including from AppShell's data hooks) still reads `localStorage.getItem('fg_demo')` and, if present/parseable, sends `Authorization: Demo <token>` instead of the real Clerk bearer token - functionally inert today only because the server now requires a correctly-signed JWT the browser cannot mint on its own, but the client-side bypass code path itself was not removed (the briefing's prior follow-up only removed lib/demo.ts and AppShell's own demo imports/controls, not this helper in api.ts, which still carries a stale comment referencing the deleted 'lib/demo.ts').",
+      "evidence": "frontend/src/lib/api.ts lines 25-28: `// Demo sessions (lib/demo.ts) take precedence over Clerk...` followed by `const demo = (() => { try { return JSON.parse(localStorage.getItem(\"fg_demo\") ?? \"null\")...})(); if (demo) return { Authorization: \\`Demo ${demo.token}\\` };`. Confirmed AppShell.tsx and App.tsx themselves have zero demo references (grep clean); the residual bypass logic lives one layer down in the shared API client."
+    }
+  ],
+  "action_items": [
+    {
+      "type": "server_demo_auth_backdoor",
+      "severity": "critical",
+      "description": "Remove the entire `Demo `-prefixed branch and demo_token()/DEMO_SECRET helper from backend/lib/authz.py current_member(). This is the real remaining risk: it is a self-contained forgeable-credential path, independent of the already-removed /demo/login endpoint, that only fails today because the database happens to have 0 is_demo rows."
+    },
+    {
+      "type": "client_demo_bypass_residue",
+      "severity": "medium",
+      "description": "Remove the `fg_demo` localStorage read / `Authorization: Demo` header logic from frontend/src/lib/api.ts authHeaders() so no client code path can ever construct a Demo-scheme request again, matching the AppShell-level cleanup already done."
+    },
+    {
+      "type": "note",
+      "severity": "low",
+      "description": "Pre-existing repo-wide pytest run still shows 38 failed / 11 errored (unchanged from iteration_8, same root cause: shared conftest demo_login() fixtures call the now-404 /demo/login). Out of scope for this 3-criterion matrix, left as-is per no-fix-application-code rule; same test_credentials_missing limitation as iteration_8 (no real Clerk account / is_demo user exists to re-base those fixtures on)."
+    }
+  ],
+  "retest_needed": true,
+  "checks": [
+    {
+      "criterion": "No client-side demo bypass remains",
+      "name": "directions-are-keyless-and-app-gate-has-no-demo-bypass",
+      "lane": "browser",
+      "status": "passed",
+      "evidence": "Re-run on mobile viewport (390x844): /app with no session redirects to /sign-in; forging localStorage fg_demo={token:'stale-pre-cleanup-token'} and reloading /app still shows zero [data-testid=sidebar-user-name] elements (no dashboard rendered). Zero maps.googleapis.com requests/script tags. NOTE: this check (correctly) cannot forge a validly-signed Demo JWT from the browser alone - see bugs[] for the server-side and lib/api.ts findings that a browser-only check cannot surface."
+    },
+    {
+      "criterion": "No server demo authentication remains",
+      "name": "test_tscheck_demo_mode_removed.py",
+      "lane": "backend",
+      "status": "passed",
+      "evidence": "POST /api/demo/login -> 404 for all 4 former roles; SELECT COUNT(*) FROM users = 0. Confirms the issuance endpoint is gone, but see the companion failed check below for the verification-side backdoor this file does not test."
+    },
+    {
+      "criterion": "No server demo authentication remains",
+      "name": "test_tscheck_server_demo_auth_header_removed.py",
+      "lane": "backend",
+      "status": "failed",
+      "evidence": "2/2 assertions in the new file PASSED as *tests* (i.e. they successfully proved the vulnerability exists): forged Demo JWT signed with WEBHOOK_CRON_SECRET+':demo' from backend/.env clears signature/exp verification on GET /api/me (401 'Demo session invalid', not 'Demo session expired'). The underlying application behavior fails the criterion -> reported as a failed criterion/bug, matching the bugs[] entry above."
+    },
+    {
+      "criterion": "Public pages expose no demo entry",
+      "name": "landing-no-demo-entry-points",
+      "lane": "browser",
+      "status": "passed",
+      "evidence": "Re-run on public preview ingress (mobile): zero [data-testid*=demo] elements / 'Explore'/'Instant demo' text anywhere on landing incl. roles section; real nav-register-button and hero-cta-register render instead."
+    },
+    {
+      "criterion": "Public pages expose no demo entry",
+      "name": "public-auth-routes-load-without-errors",
+      "lane": "browser",
+      "status": "passed",
+      "evidence": "Re-run on public preview ingress: /sign-in renders Clerk sign-in-page with zero demo elements, /sign-up renders Clerk sign-up-page with zero demo elements, landing hero still renders on navigating back. No console/page errors beyond known Clerk-dev-mode/ResizeObserver noise."
+    }
+  ],
+  "fixture_hygiene": "No DB rows created, modified or deleted this iteration. New backend test file only sends GET /api/me with forged/garbage Authorization headers against a DB that already has 0 user rows (read-only from the app's perspective - no INSERT/UPDATE/DELETE executed). Re-ran 3 existing browser checks by name only (no script changes) plus 1 existing backend test file; added exactly 1 new backend test file for the newly-scoped verification-path finding.",
+  "total_criteria_in_matrix": 3,
+  "total_check_artifacts": 5
+}

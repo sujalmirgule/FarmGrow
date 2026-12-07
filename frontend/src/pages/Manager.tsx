@@ -1,18 +1,22 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useQuery } from "@tanstack/react-query";
-import { Plus } from "lucide-react";
+import { MapPin, Navigation, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { CapacityBar, DemoBadge, DistrictSelect, EmptyState, Field, NativeSelect, PageHeader, StatusBadge, ToneBadge } from "@/components/common";
+import { CapacityBar, DistrictSelect, EmptyState, Field, NativeSelect, PageHeader, StatusBadge, ToneBadge } from "@/components/common";
+import Conversation from "@/components/Conversation";
 import { LifeBadge } from "@/pages/Storage";
-import { apiGet, apiPost } from "@/lib/api";
+import { MediaGallery } from "@/components/MediaGallery";
+import { apiGet, apiPatch, apiPost } from "@/lib/api";
+import { directionsUrl } from "@/lib/maps";
 import { fmtDate, inr, tonne, todayIso } from "@/lib/format";
 import { useAction } from "@/hooks/useAction";
 import { useReference } from "@/hooks/useData";
-import type { Alert, Booking, Facility, Lot } from "@/types/api";
+import type { Alert, Booking, Facility, Lot, BookingChange } from "@/types/api";
+import { PhotoPicker, PhotoGallery } from "@/components/Photos";
 
 type ChamberDraft = { name: string; capacity_kg: string; temp_c_min: string; temp_c_max: string };
 const emptyChamber = (): ChamberDraft => ({ name: "", capacity_kg: "", temp_c_min: "", temp_c_max: "" });
@@ -20,8 +24,14 @@ const n = (v: string) => (v === "" ? null : Number(v));
 
 function FacilityDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o: boolean) => void }) {
   const { t } = useTranslation();
+<<<<<<< HEAD
+  const [f, setF] = useState({ name: "", address: "", state: "Maharashtra", city: "", village: "", pincode: "", latitude: "", longitude: "", google_maps_url: "", district_id: "", facility_type: "cold", contact_phone: "", description: "", rate_per_tonne_month: "", min_duration_days: "30" });
+=======
+  const reference=useReference();const [crops,setCrops]=useState<number[]>([]);
   const [f, setF] = useState({ name: "", address: "", district_id: "", facility_type: "cold", contact_phone: "", description: "", rate_per_tonne_month: "", min_duration_days: "30" });
+>>>>>>> Sanjay
   const [chambers, setChambers] = useState<ChamberDraft[]>([emptyChamber()]);
+  const [photos,setPhotos]=useState<string[]>([]);
   const save = useAction((b: object) => apiPost<Facility>("/manager/facilities", b), t("storage.newFacility"), () => onOpenChange(false));
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => setF({ ...f, [k]: e.target.value });
   return (
@@ -30,19 +40,33 @@ function FacilityDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (
         <DialogHeader><DialogTitle>{t("storage.newFacility")}</DialogTitle></DialogHeader>
         <form id="fac-form" className="grid gap-3 sm:grid-cols-2" onSubmit={(e) => {
           e.preventDefault();
-          save.mutate({ ...f, district_id: Number(f.district_id), contact_phone: f.contact_phone || null, description: f.description || null,
+<<<<<<< HEAD
+          save.mutate({ ...f, district_id: Number(f.district_id), latitude: Number(f.latitude), longitude: Number(f.longitude), contact_phone: f.contact_phone || null, description: f.description || null,
+=======
+          save.mutate({ ...f, photos, supported_crop_ids:crops, district_id: Number(f.district_id), contact_phone: f.contact_phone || null, description: f.description || null,
+>>>>>>> Sanjay
             rate_per_tonne_month: Number(f.rate_per_tonne_month), min_duration_days: Number(f.min_duration_days),
             chambers: chambers.map((c) => ({ name: c.name, capacity_kg: Number(c.capacity_kg), temp_c_min: n(c.temp_c_min), temp_c_max: n(c.temp_c_max) })) });
         }}>
           <Field label={t("common.select") + " — " + t("storage.mgrFacilities")}><Input required minLength={3} placeholder="Name" value={f.name} onChange={set("name")} data-testid="facility-name-input" /></Field>
           <Field label={t("common.district")}><DistrictSelect value={f.district_id} onChange={(v) => setF({ ...f, district_id: v })} testid="facility-district-select" /></Field>
           <Field label={t("storage.address")} className="sm:col-span-2"><Input required minLength={5} value={f.address} onChange={set("address")} data-testid="facility-address-input" /></Field>
+          <Field label="State"><Input required value={f.state} onChange={set("state")} data-testid="facility-state-input" /></Field>
+          <Field label="City"><Input required value={f.city} onChange={set("city")} data-testid="facility-city-input" /></Field>
+          <Field label="Village"><Input required value={f.village} onChange={set("village")} data-testid="facility-village-input" /></Field>
+          <Field label="PIN code"><Input required inputMode="numeric" pattern="[0-9]{6}" value={f.pincode} onChange={set("pincode")} data-testid="facility-pincode-input" /></Field>
+          <Field label="Latitude"><Input required type="number" step="0.000001" min="-90" max="90" value={f.latitude} onChange={set("latitude")} data-testid="facility-latitude-input" /></Field>
+          <Field label="Longitude"><Input required type="number" step="0.000001" min="-180" max="180" value={f.longitude} onChange={set("longitude")} data-testid="facility-longitude-input" /></Field>
+          <Field label="Google Maps share link" className="sm:col-span-2"><Input required type="url" placeholder="https://maps.app.goo.gl/..." value={f.google_maps_url} onChange={set("google_maps_url")} data-testid="facility-maps-link-input" /></Field>
+          <div className="flex flex-wrap gap-2 sm:col-span-2"><Button type="button" size="sm" variant="outline" onClick={() => navigator.geolocation?.getCurrentPosition((position) => setF({ ...f, latitude: position.coords.latitude.toFixed(6), longitude: position.coords.longitude.toFixed(6) }))} data-testid="facility-use-location-button"><MapPin className="size-4" />Use my current location</Button>{directionsUrl(Number(f.latitude), Number(f.longitude)) && <a className="text-sm font-medium text-primary underline" target="_blank" rel="noreferrer" href={directionsUrl(Number(f.latitude), Number(f.longitude))!} data-testid="facility-location-preview">Preview directions</a>}</div>
           <Field label="Type"><NativeSelect value={f.facility_type} onChange={set("facility_type")} data-testid="facility-type-select">
             {["cold", "ambient", "controlled_atmosphere"].map((x) => <option key={x} value={x}>{t(`storage.facilityType.${x}`)}</option>)}</NativeSelect></Field>
           <Field label={`${t("storage.contact")} (${t("common.optional")})`}><Input pattern="[6-9][0-9]{9}" value={f.contact_phone} onChange={set("contact_phone")} data-testid="facility-phone-input" /></Field>
           <Field label={`${t("storage.rate")} (₹${t("unit.perTonneMonth")})`}><Input required type="number" min="1" value={f.rate_per_tonne_month} onChange={set("rate_per_tonne_month")} data-testid="facility-rate-input" /></Field>
           <Field label="Min. days"><Input required type="number" min="1" max="365" value={f.min_duration_days} onChange={set("min_duration_days")} data-testid="facility-min-days-input" /></Field>
           <Field label={`${t("storage.description")} (${t("common.optional")})`} className="sm:col-span-2"><Textarea value={f.description} onChange={set("description")} data-testid="facility-description-input" /></Field>
+          <PhotoPicker photos={photos} onChange={setPhotos} id="facility" />
+          <Field label="Supported crops" hint="Choose the crops your facility can accept." className="sm:col-span-2"><NativeSelect multiple required className="h-28" value={crops.map(String)} onChange={e=>setCrops(Array.from(e.target.selectedOptions,o=>Number(o.value)))} data-testid="facility-supported-crops">{reference.data?.crops.map(c=><option key={c.id} value={c.id}>{reference.crop(c.id)}</option>)}</NativeSelect></Field>
           <div className="space-y-2 sm:col-span-2">
             <div className="flex items-center justify-between"><span className="font-semibold">{t("storage.chambers")}</span>
               <Button type="button" size="sm" variant="outline" onClick={() => setChambers([...chambers, emptyChamber()])} data-testid="facility-add-chamber-button"><Plus />{t("storage.addChamber")}</Button></div>
@@ -70,6 +94,12 @@ export function ManagerFacilities() {
   const ref = useReference();
   const q = useQuery({ queryKey: ["manager-facilities"], queryFn: () => apiGet<Facility[]>("/manager/facilities") });
   const [open, setOpen] = useState(false);
+<<<<<<< HEAD
+  const updateLocation = useAction(({ id, body }: { id: string; body: object }) => apiPatch<Facility>(`/manager/facilities/${id}`, body));
+=======
+  const [photoFor,setPhotoFor]=useState<Facility|null>(null);const [photos,setPhotos]=useState<string[]>([]);
+  const savePhotos=useAction(()=>apiPost(`/manager/facilities/${photoFor!.id}/photos`,{photos}),'Photos updated',()=>setPhotoFor(null));
+>>>>>>> Sanjay
   return (
     <div>
       <PageHeader title={t("storage.mgrFacilities")} action={<Button onClick={() => setOpen(true)} data-testid="new-facility-button"><Plus />{t("storage.newFacility")}</Button>} />
@@ -77,10 +107,15 @@ export function ManagerFacilities() {
         {q.data?.length === 0 && <EmptyState />}
         {q.data?.map((f) => (
           <div key={f.id} className="rounded-xl border bg-card p-4" data-testid={`mgr-facility-${f.id}`}>
-            <div className="flex flex-wrap items-center gap-2"><h3 className="font-heading text-lg font-semibold">{f.name}</h3><StatusBadge status={f.status} /><DemoBadge show={f.is_demo} /></div>
+            <PhotoGallery photos={f.photos} id={`manager-facility-${f.id}`} />
+            <Button size="sm" variant="outline" data-testid={`facility-edit-photos-${f.id}`} onClick={()=>{setPhotoFor(f);setPhotos(f.photos||[]);}}>Update photos</Button>
+            <div className="flex flex-wrap items-center gap-2"><h3 className="font-heading text-lg font-semibold">{f.name}</h3><StatusBadge status={f.status} /></div>
             <p className="text-sm text-muted-foreground">{ref.district(f.district_id)} · {f.address} · {inr(f.rate_per_tonne_month)}{t("unit.perTonneMonth")}</p>
+            <p className="mt-1 text-xs text-muted-foreground" data-testid={`facility-location-${f.id}`}>{f.village}, {f.city} · {f.pincode} · {f.latitude.toFixed(6)}, {f.longitude.toFixed(6)}</p>
+            <div className="mt-2 flex flex-wrap gap-2"><a href={directionsUrl(f.latitude, f.longitude)!} target="_blank" rel="noreferrer" data-testid={`manager-facility-directions-${f.id}`} className="inline-flex h-9 items-center gap-2 rounded-md border px-3 text-sm font-medium hover:bg-muted"><Navigation className="size-4" />Open location</a><Button size="sm" variant="ghost" onClick={() => updateLocation.mutate({ id: f.id, body: { google_maps_url: f.google_maps_url } })} disabled={updateLocation.isPending} data-testid={`manager-facility-location-save-${f.id}`}>Confirm location</Button></div>
             {f.status === "pending" && <p className="mt-2 text-sm text-amber-800">{t("storage.awaiting")}</p>}
             {f.status === "rejected" && <p className="mt-2 text-sm text-red-800">{t("storage.rejectedNote", { note: f.review_note ?? "" })}</p>}
+            <MediaGallery images={f.images} entityType="facility" entityId={f.id} editable label="Facility photos" />
             <div className="mt-3 grid gap-3 md:grid-cols-2">
               {f.chambers.map((c) => (
                 <div key={c.id} className="rounded-lg border p-3" data-testid={`mgr-chamber-${c.id}`}>
@@ -93,6 +128,7 @@ export function ManagerFacilities() {
         ))}
       </div>
       <FacilityDialog open={open} onOpenChange={setOpen} />
+      <Dialog open={!!photoFor} onOpenChange={o=>!o&&setPhotoFor(null)}><DialogContent className="max-h-[85vh] overflow-y-auto"><DialogHeader><DialogTitle>Facility photos</DialogTitle></DialogHeader><PhotoPicker photos={photos} onChange={setPhotos} id="existing-facility"/><Button data-testid="facility-save-photos" disabled={savePhotos.isPending} onClick={()=>savePhotos.mutate(undefined)}>Save photos</Button></DialogContent></Dialog>
     </div>
   );
 }
@@ -103,6 +139,8 @@ export function ManagerBookings() {
   const [status, setStatus] = useState("requested");
   const q = useQuery({ queryKey: ["manager-bookings", status], queryFn: () => apiGet<Booking[]>(`/manager/bookings${status ? `?status=${status}` : ""}`) });
   const [notes, setNotes] = useState<Record<string, string>>({});
+  const [suggestFor,setSuggestFor]=useState<Booking|null>(null);const [change,setChange]=useState<BookingChange>({start_date:todayIso(),end_date:todayIso(),qty_kg:1,note:''});
+  const suggest=useAction(()=>apiPost(`/manager/bookings/${suggestFor!.id}/suggest`,change),'Proposed terms sent',()=>setSuggestFor(null));
   const [intakeFor, setIntakeFor] = useState<Booking | null>(null);
   const [ik, setIk] = useState({ qty_kg: "", received_on: todayIso(), intake_condition: "good", recorded_temp_c: "", recorded_rh: "" });
   const act = useAction(({ path, body }: { path: string; body?: object }) => apiPost(path, body));
@@ -110,7 +148,7 @@ export function ManagerBookings() {
   return (
     <div>
       <PageHeader title={t("storage.queue")} action={<NativeSelect className="w-48" value={status} onChange={(e) => setStatus(e.target.value)} data-testid="mgr-booking-status-filter">
-        {["requested", "approved", "active", "completed", "rejected", "cancelled", ""].map((s) => <option key={s} value={s}>{s ? t(`status.${s}`) : t("common.all")}</option>)}
+        {["requested", "changes_proposed", "approved", "active", "completed", "rejected", "cancelled", ""].map((s) => <option key={s} value={s}>{s ? t(`status.${s}`) : t("common.all")}</option>)}
       </NativeSelect>} />
       <div className="space-y-3">
         {q.data?.length === 0 && <EmptyState />}
@@ -124,6 +162,7 @@ export function ManagerBookings() {
                 <Input placeholder={t("storage.decisionNote")} value={notes[b.id] ?? ""} onChange={(e) => setNotes({ ...notes, [b.id]: e.target.value })} data-testid={`mgr-booking-note-${b.id}`} />
                 <Button onClick={() => act.mutate({ path: `/manager/bookings/${b.id}/approve`, body: { note: notes[b.id] || null } })} data-testid={`mgr-booking-approve-${b.id}`}>{t("storage.approve")}</Button>
                 <Button variant="outline" onClick={() => act.mutate({ path: `/manager/bookings/${b.id}/reject`, body: { note: notes[b.id] || null } })} data-testid={`mgr-booking-reject-${b.id}`}>{t("storage.reject")}</Button>
+                <Button variant="outline" onClick={()=>{setSuggestFor(b);setChange({start_date:b.start_date,end_date:b.end_date,qty_kg:b.qty_kg,note:''});}} data-testid={`mgr-booking-suggest-${b.id}`}>Suggest changes</Button>
               </div>
             )}
             {(b.status === "approved" || b.status === "active") && (
@@ -132,6 +171,8 @@ export function ManagerBookings() {
                 {b.status === "active" && <Button size="sm" variant="outline" onClick={() => act.mutate({ path: `/manager/bookings/${b.id}/complete` })} data-testid={`mgr-booking-complete-${b.id}`}>{t("storage.complete")}</Button>}
               </div>
             )}
+            {b.suggested_change&&<p className="mt-2 text-sm" data-testid={`mgr-proposed-${b.id}`}>Proposed: {b.suggested_change.qty_kg} kg · {b.suggested_change.start_date} – {b.suggested_change.end_date} · {b.suggested_change.note}</p>}
+            <div className="mt-3"><Conversation kind="booking" id={b.id}/></div>
           </div>
         ))}
       </div>
@@ -148,6 +189,7 @@ export function ManagerBookings() {
           <DialogFooter><Button type="submit" form="intake-form" disabled={intake.isPending} data-testid="intake-submit-button">{t("common.save")}</Button></DialogFooter>
         </DialogContent>
       </Dialog>
+      <Dialog open={!!suggestFor} onOpenChange={o=>!o&&setSuggestFor(null)}><DialogContent><DialogHeader><DialogTitle>Propose revised booking terms</DialogTitle></DialogHeader><form className="space-y-3" onSubmit={e=>{e.preventDefault();suggest.mutate(undefined);}}><Field label="Quantity (kg)"><Input required type="number" min="1" value={change.qty_kg} onChange={e=>setChange({...change,qty_kg:Number(e.target.value)})} data-testid="booking-change-quantity"/></Field><Field label="Start date"><Input required type="date" min={todayIso()} value={change.start_date} onChange={e=>setChange({...change,start_date:e.target.value})} data-testid="booking-change-start"/></Field><Field label="End date"><Input required type="date" min={change.start_date} value={change.end_date} onChange={e=>setChange({...change,end_date:e.target.value})} data-testid="booking-change-end"/></Field><Field label="Reason for the change"><Textarea required minLength={3} maxLength={1000} value={change.note} onChange={e=>setChange({...change,note:e.target.value})} data-testid="booking-change-note"/></Field><Button type="submit" disabled={suggest.isPending} data-testid="booking-change-submit">Send proposal</Button></form></DialogContent></Dialog>
     </div>
   );
 }

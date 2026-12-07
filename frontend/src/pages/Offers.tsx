@@ -6,11 +6,14 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Disclaimer, EmptyState, Field, PageHeader, StatusBadge } from "@/components/common";
-import { apiGet, apiPost } from "@/lib/api";
+import { apiGet, apiPost, apiPatch } from "@/lib/api";
+import { ReviewButton } from "@/components/Reviews";
+import Conversation from "@/components/Conversation";
 import { fmtDate, fmtDateTime, inr, qtl } from "@/lib/format";
 import { useAction } from "@/hooks/useAction";
 import { useMe, useReference } from "@/hooks/useData";
 import { cn } from "@/lib/utils";
+import { MediaGallery } from "@/components/MediaGallery";
 import type { Deal, Offer } from "@/types/api";
 
 export function Offers() {
@@ -58,6 +61,11 @@ export function OfferDetail() {
     <div className="grid gap-6 lg:grid-cols-12">
       <div className="lg:col-span-7">
         <PageHeader title={`${ref.crop(o.crop_id)} · ${me?.id === o.farmer_id ? o.trader_name : o.farmer_name}`} action={<StatusBadge status={o.status} testid="offer-status" />} />
+<<<<<<< HEAD
+        <MediaGallery images={o.listing_images} entityType="listing" entityId={o.listing_id} label="Listed produce photos" />
+=======
+        <div className="mb-4"><Conversation kind="offer" id={o.id}/></div>
+>>>>>>> Sanjay
         <h2 className="mb-3 text-sm font-semibold uppercase tracking-wider text-muted-foreground">{t("offer.history")}</h2>
         <ol className="space-y-3" data-testid="offer-history">
           {o.revisions.map((r) => {
@@ -113,6 +121,7 @@ export function Deals() {
   const ref = useReference();
   const me = useMe().data;
   const q = useQuery({ queryKey: ["deals"], queryFn: () => apiGet<Deal[]>("/deals") });
+  const progress=useAction(({id,status}:{id:string;status:string})=>apiPatch(`/deals/${id}/status`,{status}));
   return (
     <div>
       <PageHeader title={t("deal.title")} sub={t("deal.sub")} />
@@ -127,6 +136,7 @@ export function Deals() {
               <div className="text-sm"><b>{qtl(d.qty_kg)}</b> @ {inr(d.price_per_qtl)}{t("unit.perQtl")}</div>
               <div className="text-sm">{farmerView ? d.trader_name : d.farmer_name}<div className="text-xs text-muted-foreground">{t("deal.contact")}: {(farmerView ? d.trader_phone : d.farmer_phone) ?? "—"}</div></div>
               <div className="flex items-center gap-2 text-sm sm:justify-end"><StatusBadge status={d.status} />{d.delivery_date && <span className="text-xs text-muted-foreground">{fmtDate(d.delivery_date)}</span>}</div>
+              <div className="flex flex-wrap gap-2 sm:col-span-4">{d.status==='confirmed'&&d.farmer_id===me?.id&&<Button size="sm" data-testid={`deal-dispatch-${d.id}`} disabled={progress.isPending} onClick={()=>progress.mutate({id:d.id,status:'in_fulfilment'})}>Record dispatch</Button>}{d.status==='in_fulfilment'&&d.trader_id===me?.id&&<Button size="sm" data-testid={`deal-complete-${d.id}`} disabled={progress.isPending} onClick={()=>progress.mutate({id:d.id,status:'completed'})}>Confirm delivery received</Button>}{d.offer_id&&<Conversation kind="offer" id={d.offer_id}/>} {d.status==='completed'&&<ReviewButton transactionId={d.id}/>}</div>
             </div>
           );
         })}
